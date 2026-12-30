@@ -10,7 +10,7 @@ Pinball original de exploración abisal para Android 7.0 o superior. Mesa, gráf
 |---|---|
 | `src/` | Código Java, sin librerías externas. `Mesa`, `Fisica`, `Reglas` y `Juego` no dependen de Android, así se prueban en un PC. |
 | `assets/` | Recursos que van en el APK. Los genera `arte/`, salvo las letras y las licencias. |
-| `arte/` | `mesa.py` es la geometría única que usan la física y el render. `todo.sh` renderiza la mesa en 3D (Blender como módulo `bpy`), `empacar.py` arma las hojas de imágenes, `sonidos.py` sintetiza el audio. |
+| `arte/` | `mesa.py` es la geometría única que usan la física y el render. `todo.sh` renderiza todo en 3D (Blender como módulo `bpy`): `lamina.py` hace el arte impreso, `tablero.py` le suma luces y rótulos, `render.py` la mesa y `cartel.py` la ilustración del marcador; `taller.py` tiene las piezas comunes, `empacar.py` arma las hojas de imágenes, `sonidos.py` sintetiza el audio. |
 | `pruebas/` | Partidas automáticas, abanico de tiros y capturas de pantalla sin teléfono. |
 | `publicado/` | APK y `version.json` que lee el actualizador. |
 
@@ -22,7 +22,7 @@ Pinball original de exploración abisal para Android 7.0 o superior. Mesa, gráf
 1. Subir el código y el nombre de versión:
 
 ```bash
-ANDROID_SDK=/ruta/sdk FIRMA=/ruta/batiscafo.p12 FIRMA_CLAVE=/ruta/clave.txt ./construir.sh 3 1.2 "Qué cambió"
+ANDROID_SDK=/ruta/sdk FIRMA=/ruta/batiscafo.p12 FIRMA_CLAVE=/ruta/clave.txt ./construir.sh 4 1.3 "Qué cambió"
 ```
 
 2. Llevar `publicado/` a la rama `main`. Los juegos instalados la encuentran al abrirse.
