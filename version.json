@@ -1,0 +1,8 @@
+{
+ "codigo": 2,
+ "nombre": "1.1",
+ "apk": "AstroRutas-1.1.apk",
+ "bytes": 8386578,
+ "sha256": "e3d646a23cef111edd4f02b64d051dc581fb53c207184cb865b2c19d0f86993d",
+ "notas": "El botón Actualizar ya busca las versiones nuevas en su propio repositorio"
+}
