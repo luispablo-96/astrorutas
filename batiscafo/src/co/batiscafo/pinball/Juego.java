@@ -202,12 +202,21 @@ public final class Juego implements Reglas.Salida {
         }
     }
     private static final double R0 = 1.3;
+    private float[] charco; private float charcoX, charcoY, charcoE;
+    /** Contorno del piso en pantalla: paredes, arco y borde del delantal. Se rehace solo si cambia el tamaño. */
+    private float[] charco() {
+        if (charco != null && charcoX == ox && charcoY == oy && charcoE == esc) return charco;
+        int n = 48; float[] b = new float[(n + 1) * 2 + 10]; int k = 0; double[][] abajo = {{53, 92}, {47.8, 92.6}, {32, 94.4}, {17, 94.4}, {1, 92.6}};
+        for (int i = 0; i <= n; i++) { double a = Math.PI * (1 + (double) i / n); m.proyectar(27 + 26 * Math.cos(a), 27 + 26 * Math.sin(a), 0, o); b[k++] = ox + (float) o[0] * esc; b[k++] = oy + (float) o[1] * esc; }
+        for (double[] p : abajo) { m.proyectar(p[0], p[1], 3.1, o); double y = o[1]; m.proyectar(p[0], p[1], p[0] > 52 || p[0] < 2 ? 0 : 3.1, o); b[k++] = ox + (float) o[0] * esc; b[k++] = oy + (float) y * esc; }
+        charcoX = ox; charcoY = oy; charcoE = esc; return charco = b;
+    }
     /** Luz del agua: dos capas de cáusticas que se cruzan sobre la mesa. */
     private void agua(Pincel c) {
         if (!altos) return;
         for (int i = 0; i < 2; i++) {
             float a = (float) (.085 + .02 * Math.sin(t * .7 + i * 2)), v = mw / (i == 0 ? 1.15f : 1.6f);
-            c.repetir(Pincel.AGUA, ox + mw * .03f, oy + mh * .012f, mw * .94f, mh * .935f, v, (float) (t * (i == 0 ? .021 : -.017)) * v, (float) (t * (i == 0 ? .012 : .019)) * v, a, i == 0 ? 0xff9ff4ff : 0xff6fd0ff);
+            c.repetir(Pincel.AGUA, charco(), v, (float) (t * (i == 0 ? .021 : -.017)) * v, (float) (t * (i == 0 ? .012 : .019)) * v, a, i == 0 ? 0xff9ff4ff : 0xff6fd0ff);
         }
     }
     private void burbujas(Pincel c, float x, float y, float w, float h, int n, float alfa) {
@@ -287,13 +296,13 @@ public final class Juego implements Reglas.Salida {
     }
 
     private void ajusta(Pincel c, String s, float x, float y, float tam, float max, int color, int al, boolean tit) {
-        float w = c.medir(s, tam, tit); if (w > max) tam *= max / w; if (tit) c.texto(s, x + tam * .035f, y + tam * .06f, tam, 0xd0000812, al, true); c.texto(s, x, y, tam, color, al, tit);
+        float w = c.medir(s, tam, tit); if (w > max) tam *= max / w; c.texto(s, x + tam * .035f, y + tam * .06f, tam, 0xd0000812, al, tit); c.texto(s, x, y, tam, color, al, tit);
     }
     private void panel(Pincel c) {
         float x = panX, y = panY, w = panW, h = panH, g = Math.max(2, u() * .1f);
         boolean juega = pantalla == Pantalla.JUEGO || pantalla == Pantalla.PAUSA;
         c.cartel(Pincel.CARTEL, x, y, w, h, u() * .5f); boolean titulo = !juega && pantalla != Pantalla.FIN;
-        if (titulo) c.degradado(x, y, w, h, u() * .5f, 0x00020c1c, 0x99020c1c); else c.degradado(x, y, w, h, u() * .5f, 0xb0031426, 0xd8020c1c);
+        if (titulo) c.degradado(x, y, w, h, u() * .5f, 0x00020c1c, 0xe0020c1c); else c.degradado(x, y, w, h, u() * .5f, 0xb0031426, 0xd8020c1c);
         c.marco(x - g, y - g, w + 2 * g, h + 2 * g, u() * .5f + g, g * 2.4f, 0xff3a2408); c.marco(x - g * .6f, y - g * .6f, w + 1.2f * g, h + 1.2f * g, u() * .5f + g * .6f, g * 1.4f, LATON); c.marco(x + g, y + g, w - 2 * g, h - 2 * g, u() * .5f - g, Math.max(1, g * .35f), 0x66ffe2a8);
         if (titulo) {
             ajusta(c, "PINBALL", x + w / 2, y + h * (ancha ? .42f : .58f), h * (ancha ? .2f : .44f), w * .88f, NARANJA, 0, true);

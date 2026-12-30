@@ -5,7 +5,15 @@ import mesa as M
 S = sys.argv[1]; A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 ab = lambda n, m='RGB': Image.open(os.path.join(S, n + '.png')).convert(m)
 W, H = M.IMG_W, M.IMG_H; F = W / 1728
-base = ab('base'); base.save(os.path.join(A, 'mesa.webp'), quality=88, method=6)
+base = ab('base'); ImageDraw.Draw(base).rectangle((int(38 * W / 2160), int(3317 * W / 2160), int(1990 * W / 2160), H), fill=(4, 11, 18))
+def esquinas(im):
+    """Baja el reflejo de las luces de estudio en el mueble, sin tocar el arco ni los ojos de buey."""
+    k = Image.new('L', im.size, 0); d = ImageDraw.Draw(k); h = 3.3; t = np.linspace(np.pi, 2 * np.pi, 120)
+    d.rectangle((0, 0, W, H), fill=255); d.polygon([tuple(M.proy(27 + 26.75 * np.cos(v), 27 + 26.75 * np.sin(v), h)[:2]) for v in t] + [tuple(M.proy(x, 99, h)[:2]) for x in (53.75, .25)], fill=0)
+    for x in (3.6, 50.4): d.polygon([tuple(M.proy(x + 2.15 * np.cos(v), 3.4 + 2.15 * np.sin(v), h + .4)[:2]) for v in np.linspace(0, 6.283, 60)], fill=0)
+    k = np.asarray(k.filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32)[..., None] / 255; p = np.asarray(im).astype(np.float32); l = p.max(2, keepdims=True); n = np.where(l > 26, 26 + 34 * (1 - np.exp(-(l - 26) / 110)), l)
+    return Image.fromarray(np.clip(p * (1 - k) + k * p * n / np.maximum(l, 1) * np.array([.8, .97, 1.12]), 0, 255).astype(np.uint8))
+base = esquinas(base); base.save(os.path.join(A, 'mesa.webp'), quality=88, method=6)
 ab('cartel').save(os.path.join(A, 'cartel.webp'), quality=88, method=6)
 from tablero import causticas
 Image.fromarray(np.dstack([(np.clip(causticas(768), 0, 1) * 255).astype(np.uint8)] * 3)).resize((512, 512), Image.LANCZOS).save(os.path.join(A, 'agua.webp'), quality=85, method=6)
@@ -51,6 +59,8 @@ def recorte_luz(nom, x, y, h, r, resplandor, todo=False):
     nuc = im * np.clip((1.28 - d) / .1, 0, 1)[..., None] if not todo else im * np.clip((resplandor - d) / .3, 0, 1)[..., None]
     halo = np.asarray(Image.fromarray(np.clip(nuc, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r * e * .55))).astype(np.float32) * np.clip((resplandor - d) / 1.0, 0, 1)[..., None]
     if not todo: nuc = nuc * (np.clip(1.12 - .5 * d ** 2, .55, 1.1) * (1 + .07 * np.sin(np.arctan2(*np.meshgrid(q, q)) * 28)))[..., None] + np.clip(nuc.max(2) / 255, 0, 1)[..., None] * (70 * np.exp(-(d / .42) ** 2))[..., None]      # lente con facetas y centro caliente
+    if nom.startswith('LETRA'):      # la letra queda oscura: sin brillo encima
+        g = im.max(2) / 255; k = (.12 + .88 * np.clip((g - .35) / .3, 0, 1))[..., None]; k = np.where((d < .8)[..., None], k, 1); nuc = nuc * k; halo = halo * k
     out = np.clip(nuc * (.8 if not todo else .6) + halo * (.75 if not todo else .3), 0, 255).astype(np.uint8)
     piezas['luces'].append((nom, Image.fromarray(out), c[0], c[1]))
 for n, x, y, r, c, f, _ in M.LUCES: recorte_luz(n, x, y, 2.4 if f == 'b' else 0, r * (1.35 if f == 'f' else 1.05), 3.4 if f != 'b' else 1.9, f == 'b')

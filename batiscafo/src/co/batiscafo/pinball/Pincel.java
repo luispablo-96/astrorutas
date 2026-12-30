@@ -14,7 +14,7 @@ public interface Pincel {
     /** Imagen completa recortada para llenar el rectángulo, con esquinas redondas. */
     void cartel(int img, float x, float y, float w, float h, float radio);
     /** Mosaico sumado a lo que hay debajo; lado: tamaño de cada loseta; dx, dy: desplazamiento. */
-    void repetir(int img, float x, float y, float w, float h, float lado, float dx, float dy, float alfa, int tinte);
+    void repetir(int img, float[] borde, float lado, float dx, float dy, float alfa, int tinte);
     void marco(float x, float y, float w, float h, float radio, float grosor, int color);
     /** alinea: -1 izquierda, 0 centro, 1 derecha; y es la línea base. */
     void texto(String s, float x, float y, float tam, int color, int alinea, boolean titulo);

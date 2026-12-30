@@ -46,10 +46,12 @@ final class PincelAndroid implements Pincel {
         d.set(x, y, x + an, y + al); c.drawRoundRect(d, r, r, pc);
     }
     private final Paint pa = new Paint(Paint.FILTER_BITMAP_FLAG); private BitmapShader sa; private final Matrix ma = new Matrix();
-    @Override public void repetir(int k, float x, float y, float an, float al, float lado, float dx, float dy, float alfa, int tinte) {
+    private final Path pab = new Path(); private float[] deBorde;
+    @Override public void repetir(int k, float[] b, float lado, float dx, float dy, float alfa, int tinte) {
         if (sa == null) { sa = new BitmapShader(img[k], Shader.TileMode.REPEAT, Shader.TileMode.REPEAT); pa.setShader(sa); pa.setXfermode(suma); }      // siempre la misma imagen
-        float e = lado / img[k].getWidth(); ma.setScale(e, e); ma.postTranslate(x + dx % lado, y + dy % lado); sa.setLocalMatrix(ma);
-        ColorFilter f = filtros.get(tinte); if (f == null) filtros.put(tinte, f = new PorterDuffColorFilter(tinte, PorterDuff.Mode.MULTIPLY)); pa.setColorFilter(f); pa.setAlpha(Math.round(alfa * 255)); c.drawRect(x, y, x + an, y + al, pa);
+        if (deBorde != b) { deBorde = b; pab.rewind(); pab.moveTo(b[0], b[1]); for (int i = 2; i < b.length; i += 2) pab.lineTo(b[i], b[i + 1]); pab.close(); }
+        float e = lado / img[k].getWidth(); ma.setScale(e, e); ma.postTranslate(dx % lado, dy % lado); sa.setLocalMatrix(ma);
+        ColorFilter f = filtros.get(tinte); if (f == null) filtros.put(tinte, f = new PorterDuffColorFilter(tinte, PorterDuff.Mode.MULTIPLY)); pa.setColorFilter(f); pa.setAlpha(Math.round(alfa * 255)); c.drawPath(pab, pa);
     }
     @Override public void marco(float x, float y, float an, float al, float r, float g, int color) {
         pf.setStyle(Paint.Style.STROKE); pf.setStrokeWidth(g); pf.setColor(color); d.set(x + g / 2, y + g / 2, x + an - g / 2, y + al - g / 2); c.drawRoundRect(d, r, r, pf);
