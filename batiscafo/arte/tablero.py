@@ -42,7 +42,8 @@ def pintar(lamina, salida):
     # profundímetro (rangos)
     arco = lambda R, a0=-6, a1=226: [((24.5 + (9.2 + R) * math.cos(math.radians(200 - i))) * K, (65 - (7.2 + R) * math.sin(math.radians(200 - i))) * K) for i in range(a0, a1 + 1)]
     so = Image.new('RGBA', im.size); ImageDraw.Draw(so).line(arco(0), fill=(0, 4, 14, 210), width=int(3.4 * K), joint='curve'); comp(so.filter(ImageFilter.GaussianBlur(22)))
-    d = ImageDraw.Draw(im, 'RGBA'); d.line(arco(0), fill=LATON, width=int(2.86 * K), joint='curve'); d.line(arco(0), fill=(5, 20, 42, 255), width=int(2.62 * K), joint='curve'); d.line(arco(0), fill=(60, 200, 220, 120), width=5)
+    d = ImageDraw.Draw(im, 'RGBA'); banda = lambda r: arco(r) + arco(-r)[::-1]
+    d.polygon(banda(1.43), fill=LATON); d.polygon(banda(1.3), fill=(5, 20, 42, 255)); d.polygon(banda(.05), fill=(60, 200, 220, 120))
     for i in range(0, 221, 5):
         g = math.radians(200 - i); l = .52 if i % 55 else .8; q = [(24.5 + (9.2 + o) * math.cos(g), 65 - (7.2 + o) * math.sin(g)) for o in (1.27, 1.27 - l)]; d.line(P(*q[0], *q[1]), fill=(250, 214, 150, 255 if i % 55 == 0 else 150), width=5)
     # luces: aro de latón y lente con facetas, apagadas
