@@ -2,82 +2,12 @@
 pases: base, luces, fondo_z, riel, coral0..2, paletas0..7, helice0..7, embolo0..5"""
 import bpy, math, os, sys
 import mesa as M
+from taller import *
 sal, pase = sys.argv[1], sys.argv[2]
 esc = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 muestras = int(sys.argv[4]) if len(sys.argv) > 4 else 96
 n = lambda pre: int(pase[len(pre):]) if pase.startswith(pre) and pase != pre else None
-bpy.ops.wm.read_factory_settings(use_empty=True)
-E = bpy.context.scene; COL = E.collection
 SOLO_LUZ = pase == 'luces'
-
-# ------------------------------------------------------------------ materiales
-def rgb(h): 
-    v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    return tuple(c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in v) + (1,)
-def mat(nom, color, metal=0, rug=.4, emi=None, fuerza=0, trans=0, capa=0, alfa=1):
-    m = bpy.data.materials.new(nom); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-    I = b.inputs; I['Base Color'].default_value = rgb(color); I['Metallic'].default_value = metal; I['Roughness'].default_value = rug
-    I['Transmission Weight'].default_value = trans; I['Coat Weight'].default_value = capa; I['Alpha'].default_value = alfa
-    if emi: I['Emission Color'].default_value = rgb(emi); I['Emission Strength'].default_value = fuerza
-    return m
-LATON = mat('laton', 'd9983f', 1, .27); ACERO = mat('acero', 'aeb9c2', 1, .22); OSCURO = mat('oscuro', '0d2a3a', .55, .38, capa=.5)
-GOMA = mat('goma', 'ff5a2c', 0, .42); CREMA = mat('crema', 'f4ead2', 0, .25, capa=.8); CORAL = mat('coral', 'ff4f86', 0, .3, capa=.7)
-BOYA = mat('boya', '37d67a', 0, .3, capa=.7); NEGRO = mat('negro', '010406', 0, .9); TEAL = mat('teal', '0f6f7d', .2, .3, capa=.8)
-ROCA = mat('roca', '16405a', 0, .85); MEDUSA = mat('medusa', 'ffd9ea', 0, .12, capa=1.0)
-ROJO = mat('rojo', 'c8321e', .1, .3, capa=.8)
-
-# ------------------------------------------------------------------ geometría
-def malla(nom, V, F, m, suave=False):
-    me = bpy.data.meshes.new(nom); me.from_pydata(V, [], F); me.validate(); o = bpy.data.objects.new(nom, me); COL.objects.link(o); me.materials.append(m)
-    if suave: 
-        for p in me.polygons: p.use_smooth = True
-    return o
-def bisel(o, w=.12, s=3):
-    b = o.modifiers.new('b', 'BEVEL'); b.width = w; b.segments = s; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(40); return o
-def extruir(nom, P, h0, h1, m, w=.12):
-    P = [(x, -y) for x, y in P]
-    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1])) < 0: P.reverse()
-    k = len(P); V = [(x, y, h0) for x, y in P] + [(x, y, h1) for x, y in P]
-    F = [tuple(reversed(range(k))), tuple(range(k, 2 * k))] + [(i, (i + 1) % k, (i + 1) % k + k, i + k) for i in range(k)]
-    o = malla(nom, V, F, m); return bisel(o, w) if w else o
-def capsula(a, b, r1, r2, k=14):
-    dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy); g = math.atan2(dy, dx); al = math.acos(max(-1, min(1, (r1 - r2) / L))) if L else 1.57
-    P = [(b[0] + r2 * math.cos(g - al + 2 * al * i / k), b[1] + r2 * math.sin(g - al + 2 * al * i / k)) for i in range(k + 1)]
-    return P + [(a[0] + r1 * math.cos(g + al + (2 * math.pi - 2 * al) * i / k), a[1] + r1 * math.sin(g + al + (2 * math.pi - 2 * al) * i / k)) for i in range(k + 1)]
-def franja(P, r, h0, h1, m, nom='franja', w=.1):
-    """Pared de grosor 2r a lo largo de una línea."""
-    I, D = [], []
-    for i, p in enumerate(P):
-        a = P[max(0, i - 1)]; b = P[min(len(P) - 1, i + 1)]; t1 = (p[0] - a[0], p[1] - a[1]); t2 = (b[0] - p[0], b[1] - p[1])
-        u = [(q[0] / math.hypot(*q), q[1] / math.hypot(*q)) for q in (t1, t2) if math.hypot(*q) > 1e-9]
-        tx, ty = sum(q[0] for q in u), sum(q[1] for q in u); l = math.hypot(tx, ty); tx /= l; ty /= l; c = max(.4, tx * u[0][0] + ty * u[0][1])
-        I.append((p[0] - ty * r / c, p[1] + tx * r / c)); D.append((p[0] + ty * r / c, p[1] - tx * r / c))
-    cap = lambda p, q, s: [(p[0] + r * math.cos(math.atan2(p[1] - q[1], p[0] - q[0]) + s * a), p[1] + r * math.sin(math.atan2(p[1] - q[1], p[0] - q[0]) + s * a)) for a in (.9, .45, 0, -.45, -.9)]
-    return extruir(nom, I + cap(P[-1], P[-2], 1) + D[::-1] + cap(P[0], P[1], 1), h0, h1, m, w)
-def cilindro(x, y, r, h0, h1, m, k=48, w=.1):
-    return extruir('cil', [(x + r * math.cos(i * 2 * math.pi / k), y + r * math.sin(i * 2 * math.pi / k)) for i in range(k)], h0, h1, m, w)
-def torno(x, y, perfil, m, k=64):
-    V, F = [], []; q = len(perfil)
-    for i in range(k):
-        a = i * 2 * math.pi / k; V += [(x + r * math.cos(a), -y + r * math.sin(a), h) for r, h in perfil]
-    for i in range(k):
-        for j in range(q - 1): F.append((i * q + j, ((i + 1) % k) * q + j, ((i + 1) % k) * q + j + 1, i * q + j + 1))
-    return malla('torno', V, F, m, True)
-def aro(x, y, h, R, r, m):
-    return torno(x, y, [(R + r * math.cos(i * math.pi / 6), h + r * math.sin(i * math.pi / 6)) for i in range(13)], m)
-def tubo(P, r, m):
-    c = bpy.data.curves.new('tubo', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = r; c.bevel_resolution = 4; s = c.splines.new('NURBS'); s.points.add(len(P) - 1)
-    for p, q in zip(s.points, P): p.co = (q[0], -q[1], q[2], 1)
-    s.use_endpoint_u = True; s.order_u = 4; s.resolution_u = 8; c.materials.append(m); o = bpy.data.objects.new('tubo', c); COL.objects.link(o); return o
-def tornillo(x, y, h, r=.32): torno(x, y, [(r, h - .1), (r, h + .08), (r * .7, h + .2), (0, h + .22)], ACERO, 16)
-
-def catmull(P, k=8):
-    o = []; N = len(P)
-    for i in range(N - 1):
-        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(N - 1, i + 2)]
-        for j in range(k):
-            t = j / k; o.append(tuple(.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3) for q in range(3)))
-    return o + [P[-1]]
 
 def riel():
     R = catmull(M.RIEL); iz, de, base = [], [], []
@@ -98,16 +28,20 @@ def paleta(x, y, ang, lado):
 
 def escena():
     # tablero
-    t = bpy.data.materials.new('tablero'); t.use_nodes = True; nt = t.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .6; b.inputs['Specular IOR Level'].default_value = .12
-    im = nt.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(os.path.join(sal, 'tablero.png')); nt.links.new(im.outputs[0], b.inputs['Base Color'])
+    t = bpy.data.materials.new('tablero'); t.use_nodes = True; nt = t.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .5; b.inputs['Specular IOR Level'].default_value = .15; b.inputs['Coat Weight'].default_value = .55; b.inputs['Coat Roughness'].default_value = .045
+    im = nt.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(os.path.join(sal, 'tablero.png')); nt.links.new(im.outputs[0], b.inputs['Base Color']); nt.links.new(im.outputs[1], b.inputs['Alpha'])
     A, B = M.ANCHO, M.ALTO; o = malla('piso', [(0, -B, 0), (A, -B, 0), (A, 0, 0), (0, 0, 0)], [(0, 1, 2, 3)], t)
     uv = o.data.uv_layers.new(); [setattr(uv.data[i], 'uv', c) for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1)))]
+    if not SOLO_LUZ: vitrina()
     # mueble y contorno
     borde = [(53, 97)] + [(53, 27)] + M.ARCO[1:] + [(1, 97)]
     extruir('mueble', [(54, 97)] + borde + [(0, 97), (0, 0), (54, 0)], -.5, 3.2, OSCURO, 0)
     franja([(53.22, 97)] + [(27 + (x - 27) * 26.22 / 26, 27 + (y - 27) * 26.22 / 26) if y < 27.01 else (53.22 if x > 27 else .78, y) for x, y in borde[1:-1]] + [(.78, 97)], .22, 0, 3.6, LATON)
+    if not SOLO_LUZ:                                 # pared interior de acero azul y tira de luz
+        franja([(27 + (x - 27) * 25.93 / 26, 27 + (y - 27) * 25.93 / 26) for x, y in M.ARCO], .05, 0, 3.4, PARED, w=0); tubo([(27 + (x - 27) * 25.72 / 26, 27 + (y - 27) * 25.72 / 26, 2.75) for x, y in M.ARCO[4:-4:2]], .1, NEON)
+        for y in range(40, 92, 9): foco(1.6, -y, 2.6, 26, '35cfff', .2)
     for x, y in ((3.6, 3.4), (50.4, 3.4)):           # ojos de buey en las esquinas
-        aro(x, y, 3.3, 2.0, .42, LATON); cilindro(x, y, 1.8, 3.1, 3.35, mat('vidrio', '0a4a66', .1, .08, '2ad4ff', 2.2 if SOLO_LUZ else .25, capa=1))
+        aro(x, y, 3.3, 2.0, .42, LATON); cilindro(x, y, 1.8, 3.1, 3.35, mat('vidrio', '0a4a66', .1, .08, '2ad4ff', 2.2 if SOLO_LUZ else .6, capa=1))
         for i in range(8): tornillo(x + 2.0 * math.cos(i * math.pi / 4), y + 2.0 * math.sin(i * math.pi / 4), 3.7, .18)
     franja(M.CARRIL, .6, 0, 3.0, OSCURO); franja(M.CARRIL, .28, 2.9, 3.15, LATON); 
     g = M.COMPUERTA; tubo([(*g[0], .6), (*g[0], 2.8), (*g[1], 2.8), (*g[1], .6)], .1, ACERO)
@@ -116,9 +50,10 @@ def escena():
     for d in M.DESV: extruir('desv', d, 0, 2.2, GOMA, .15)
     # islas
     extruir('islaA', M.ISLA_A, 0, 2.5, ROCA, .25); franja(M.ISLA_A + [M.ISLA_A[0]], .3, .5, 1.7, GOMA)
-    for i, (x, y, r, h) in enumerate(((8.3, 41.6, 1.3, 2.2), (10.6, 42.6, 1.0, 1.5), (12.6, 41.6, .8, 1.7), (14.6, 42.4, .7, 1.1), (7.7, 43.9, .9, 1.2))):
-        for k in range(7):                           # arrecife de adorno
-            a = k * 2.4 + i; q = r * .5 * math.sqrt(k / 7); torno(x + q * math.cos(a), y + q * math.sin(a), [(.28 * r, 2.3), (.24 * r, 2.4 + h * (.5 + .07 * k)), (.36 * r, 2.5 + h * (.62 + .07 * k)), (0, 2.6 + h * (.66 + .07 * k))], (CORAL, GOMA, CREMA)[(i + k) % 3], 14)
+    import numpy as np
+    rn = np.random.default_rng(8); CR = [mat('cr%d' % i, c, 0, .35, c, 0 if SOLO_LUZ else .12, capa=.5) for i, c in enumerate(('ff4f86', 'ff8a2a', 'c86bff', 'ffd9a8'))]
+    for x, y, g, L, k in ((9.0, 43.8, -.15, .95, 0), (11.9, 43.6, .25, .75, 1), (14.6, 42.9, .1, .6, 2), (7.2, 41.4, -.3, .6, 3)): rama(rn, x, y, 2.4, g, L, .19 * L / .8, CR[k], 3, .55)
+    for i in range(16): x, y = 6.8 + i * .62, 40.0 + i * .16 + rn.uniform(0, 2.6); bola3(x, -y, 2.45, rn.uniform(.12, .28), CR[int(rn.integers(4))], k=12)
     B5 = M.ISLA_B; extruir('islaB', [B5[1], B5[2], B5[3], (42.6, 45.4), (37.0, 43.3)], 0, 2.4, ROCA, .2)
     franja(B5, .3, 0, 2.9, LATON)
     R = catmull(M.RIEL)[:20]; V, F = [], []              # plano inclinado
@@ -130,11 +65,17 @@ def escena():
     for i in range(2, 18, 4): malla('raya', [(V[2 * i + q][0], V[2 * i + q][1], V[2 * i + q][2] + .05) for q in (0, 1)] + [(V[2 * i + 2 + q][0], V[2 * i + 2 + q][1], V[2 * i + 2 + q][2] + .05) for q in (1, 0)], [(0, 1, 2, 3)], CREMA)
     # medusas
     for x, y, r in M.BUMPERS:
-        cilindro(x, y, r - .35, 0, .35, LATON); torno(x, y, [(r - .9, .3), (r - .75, 1.6), (r - .6, 2.2)], CREMA)
+        cilindro(x, y, r - .35, 0, .35, LATON)
+        if not SOLO_LUZ:
+            torno(x, y, [(.9, .3), (.8, 1.5), (0, 1.7)], NUCLEO, 32); bola3(x, -y, 2.45, .85, NUCLEO, k=24); foco(x, -y, 1.3, 60, 'ff74c4', .6)
+            for i in range(18):                      # tentáculos cortos bajo la campana
+                a = i * math.pi / 9; q = r - .72; tubo([(x + (q + .12 * math.sin(i * 2 + t)) * math.cos(a + .06 * t), y + (q + .12 * math.sin(i * 2 + t)) * math.sin(a + .06 * t), 2.3 - t * .5) for t in range(5)], .1, VELO)
+        else: torno(x, y, [(r - .9, .3), (r - .75, 1.6), (r - .6, 2.2)], CREMA)
         aro(x, y, .95, r - .28, .28, GOMA)
         emi = mat('emi', 'ffd9ea', 0, .12, 'ffffff', .75) if SOLO_LUZ else MEDUSA
         dom = [(r - .1 + .16 * math.sin(0), 2.0)] + [(r * math.cos(t * math.pi / 24), 2.25 + 1.75 * math.sin(t * math.pi / 24)) for t in range(0, 13)]
         torno(x, y, dom, emi)
+        if not SOLO_LUZ: torno(x, y, [(r + .1 + .13 * (i % 2), 2.02 + .02 * i) for i in range(4)] , VELO)
         for i in range(12):                          # radios de la campana
             a = i * math.pi / 6; tubo([(x + r * 1.005 * math.cos(t * math.pi / 24) * math.cos(a), y + r * 1.005 * math.cos(t * math.pi / 24) * math.sin(a), 2.28 + 1.75 * math.sin(t * math.pi / 24)) for t in range(0, 11)], .07, CORAL)
         torno(x, y, [(.75, 3.95), (.6, 4.12), (0, 4.2)], CORAL)
@@ -144,11 +85,15 @@ def escena():
         s = [(f(x), y) for x, y in M.SLING]; c = (sum(p[0] for p in s) / 3, sum(p[1] for p in s) / 3)
         franja(s + [s[0]], .5, .5, 1.6, GOMA)
         extruir('sl', [(c[0] + (x - c[0]) * 1.02, c[1] + (y - c[1]) * 1.02) for x, y in s], 1.9, 2.3, TEAL, .1)
-        extruir('sl2', [(c[0] + (x - c[0]) * .62, c[1] + (y - c[1]) * .62) for x, y in s], 2.25, 2.42, mat('emis', 'ff9a40', 0, .3, 'ff8a2a', .9) if SOLO_LUZ else GOMA, .05)
+        extruir('sl2', [(c[0] + (x - c[0]) * .62, c[1] + (y - c[1]) * .62) for x, y in s], 2.25, 2.42, mat('emis', 'ff9a40', 0, .3, 'ff8a2a', .9) if SOLO_LUZ else mat('lamina', 'ff7a2a', 0, .25, 'ff5a14', .55, capa=1), .05)
+        if not SOLO_LUZ:
+            for t in (.2, .5, .8): bx, by = [s[0][k] + (s[2][k] - s[0][k]) * t + (c[k] - (s[0][k] + s[2][k]) / 2) * .42 for k in (0, 1)]; cilindro(bx, by, .36, 2.35, 2.5, LATON, 20, .03); bola3(bx, -by, 2.62, .27, BOMBILLO, k=18)
+            foco(c[0], -c[1], 1.2, 70, 'ff8a30', .5)
         for p in s: cilindro(*p, .42, 0, 2.5, LATON, 20, .05); tornillo(*p, 2.6, .3)
         franja([(f(x), y) for x, y in M.GUIA_BAJA], .35, 0, 2.6, TEAL); franja([(f(x), y) for x, y in M.GUIA_BAJA], .14, 2.5, 2.75, LATON)
         torno(f(4.9), 66, [(.6, .2), (.6, 1.8), (.45, 2.1), (.45, 2.8), (0, 3.0)], GOMA, 24)
     # escotillas
+    if not SOLO_LUZ: foco(12, -40.5, 6.5, 45, 'ff5a9a', .5); foco(39.6, -46, 5.2, 40, 'ffb060', .4)
     for x, y, r, *_ in M.ESCOTILLAS:
         cilindro(x, y, r - .1, .005, .02, NEGRO, 48, 0); aro(x, y, .03, r + .12, .24, LATON)
         for i in range(8): torno(x + (r + .12) * math.cos(i * math.pi / 4), y + (r + .12) * math.sin(i * math.pi / 4), [(.13, .2), (.1, .34), (0, .36)], ACERO, 10)
@@ -163,8 +108,8 @@ def escena():
     for x1, y1, x2, y2 in M.ABATIBLES: franja([(x1, y1), (x2, y2)], .3, .004, .012, NEGRO, w=0)
     # delantal inferior
     extruir('del', [(1.2, 92.6), (17, 94.4), (32, 94.4), (47.8, 92.6), (47.8, 97.2), (1.2, 97.2)], 2.6, 3.0, OSCURO, .12); franja([(1.2, 92.6), (17, 94.4), (32, 94.4), (47.8, 92.6)], .14, 2.9, 3.15, LATON)
-    f = bpy.data.fonts.load(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'assets', 'titulo.ttf'))); c = bpy.data.curves.new('t', 'FONT'); c.font = f; c.body = 'PINBALL'; c.size = 2.3; c.align_x = 'CENTER'; c.extrude = .1; c.bevel_depth = .03; c.space_character = 1.25; c.materials.append(LATON)
-    o = bpy.data.objects.new('t', c); o.location = (24.5, -96.8, 3.05); COL.objects.link(o)
+    f = bpy.data.fonts.load(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'assets', 'titulo.ttf'))); c = bpy.data.curves.new('t', 'FONT'); c.font = f; c.body = 'PINBALL'; c.size = 2.9; c.align_x = 'CENTER'; c.extrude = .1; c.bevel_depth = .03; c.space_character = 1.25; c.materials.append(LATON)
+    o = bpy.data.objects.new('t', c); o.location = (24.5, -96.6, 3.05); COL.objects.link(o)
     # hélice de la órbita
     k = n('helice') or 0; a = k * math.pi / 8; ca, sa = math.cos(a), math.sin(a); y0 = 35.0
     tubo([(1, y0, 1.9), (5.2, y0, 1.9)], .09, ACERO)
@@ -181,6 +126,23 @@ def escena():
     k = n('paletas') or 0; P = M.PALETA; ang = P['reposo'] + (P['arriba'] - P['reposo']) * k / 7
     if not SOLO_LUZ: paleta(P['x'], P['y'], ang, 0); paleta(esp(P['x']), P['y'], 180 - ang, 1)
     if SOLO_LUZ: luces()
+def vitrina():
+    """Hueco bajo el tablero, con vidrio, donde navega el batiscafo."""
+    from tablero import VENTANA as v
+    x0, y0, x1, y1, r = v; cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; HON = 5.2
+    borde = [(a + r * math.cos(g), b + r * math.sin(g)) for a, b, g0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)) for g in (math.radians(g0 + i * 9) for i in range(11))]
+    franja(borde + [borde[0]], .17, -.3, .1, LATON, w=.05)
+    ag = mat('agua', '06283e', 0, .6); k = len(borde); V = [(x, -y, h) for h in (0, -HON) for x, y in borde]; malla('pozo', V, [(i, (i + 1) % k, (i + 1) % k + k, i + k) for i in range(k)], ag)
+    f = bpy.data.materials.new('agua2'); f.use_nodes = True; nt = f.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = rgb('0b5f8a'); b.inputs['Roughness'].default_value = .8
+    g = nt.nodes.new('ShaderNodeNewGeometry'); s = nt.nodes.new('ShaderNodeSeparateXYZ'); mr = nt.nodes.new('ShaderNodeMapRange'); cr = nt.nodes.new('ShaderNodeValToRGB'); nt.links.new(g.outputs['Position'], s.inputs[0]); nt.links.new(s.outputs['Y'], mr.inputs['Value'])
+    mr.inputs['From Min'].default_value = -y1 - 1; mr.inputs['From Max'].default_value = -y0 + 3; nt.links.new(mr.outputs[0], cr.inputs[0]); e = cr.color_ramp.elements; e[0].color = rgb('02102c'); e[1].color = rgb('1fb4cf'); q = e.new(.5); q.color = rgb('07477c')
+    nt.links.new(cr.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .55; malla('fondo', [(x0 - 1, -y1 - 1, -HON), (x1 + 1, -y1 - 1, -HON), (x1 + 1, -y0 + 3, -HON), (x0 - 1, -y0 + 3, -HON)], [(0, 1, 2, 3)], f)
+    faros = submarino(cx + .2, -cy + .95, -2.3, 1.1)
+    for p in faros: haz(*p, (p[0] + 6, p[1] - 2.0, -4.6), 700, 'fff0c0', 50)
+    foco(cx - 3, -y0 - .8, -.4, 190, 'c8f4ff', .6); foco(cx + 3, -cy - 1.5, -.35, 120, 'ffe8c0', .5); foco(x0 + 1, -y1 + 1, -3.5, 22, '3060ff', .6)
+    import random; R = random.Random(2)
+    for i in range(16): a = x0 + 1 + i * (x1 - x0 - 2) / 15; bola3(a, -y1 + .1 + R.random() * .4, -4.4 + R.random(), .55 + R.random() * .6, ROCA, 1.2, .8, .8, 12)
+    for i in range(13): t = i / 12; bola3(cx - 6.0 - .4 * math.sin(i * 1.9), -cy + .5 + t * 2.9, -2.6 + R.random(), .09 + .1 * R.random(), mat('burb', 'd8fbff', 0, .05, '9feaff', .5, capa=1), k=12)
 def cilindro_y(x, y0, y1, r, m):
     k = 32; V = [(x + r * math.cos(i * 2 * math.pi / k), -y, 1.3 + r * math.sin(i * 2 * math.pi / k)) for y in (y0, y1) for i in range(k)]
     bisel(malla('cy', V, [tuple(range(k)), tuple(reversed(range(k, 2 * k)))] + [(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)], m), .12)
@@ -191,6 +153,10 @@ def luces():
         m = mat('L' + nm, c, 0, .5, c, 1.25)
         if f == 'c': cilindro(x, y, r, .012, .03, m, 40, 0)
         else: extruir('fl', flecha(x, y, r, g), .012, .03, m, 0)
+    from tablero import LETRAS                        # las letras quedan oscuras al encender
+    f = bpy.data.fonts.load(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'assets', 'titulo.ttf')))
+    for x, y, t, tam in LETRAS:
+        c = bpy.data.curves.new('l', 'FONT'); c.font = f; c.body = t; c.size = tam * 1.4; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.materials.append(mat('neg', '000000', 0, 1)); o = bpy.data.objects.new('l', c); o.location = (x, -y, .04); COL.objects.link(o)
 
 # ------------------------------------------------------------------ escena, luz y cámara
 if pase == 'riel': riel()
@@ -203,19 +169,20 @@ if SOLO_LUZ: bg.inputs[1].default_value = 0
 else:
     nt = w.node_tree; tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); cr = nt.nodes.new('ShaderNodeValToRGB')
     nt.links.new(tc.outputs['Generated'], sp.inputs[0]); nt.links.new(sp.outputs['Y'], cr.inputs[0]); nt.links.new(cr.outputs[0], bg.inputs[0])
-    e = cr.color_ramp.elements; e[0].position = 0; e[0].color = (.02, .06, .1, 1); e[1].position = 1; e[1].color = (.35, .62, .75, 1); q = e.new(.55); q.color = (.05, .13, .2, 1); q = e.new(.75); q.color = (.9, .7, .45, 1); bg.inputs[1].default_value = .55
+    e = cr.color_ramp.elements; e[0].position = 0; e[0].color = (.02, .06, .1, 1); e[1].position = 1; e[1].color = (.35, .62, .75, 1); q = e.new(.55); q.color = (.05, .13, .2, 1); q = e.new(.75); q.color = (.9, .7, .45, 1); bg.inputs[1].default_value = .42
+    lp = nt.nodes.new('ShaderNodeLightPath'); b2 = nt.nodes.new('ShaderNodeBackground'); b2.inputs[0].default_value = rgb('020c14'); mx = nt.nodes.new('ShaderNodeMixShader'); nt.links.new(lp.outputs['Is Camera Ray'], mx.inputs[0]); nt.links.new(bg.outputs[0], mx.inputs[1]); nt.links.new(b2.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], nt.nodes['World Output'].inputs[0])      # fuera de la mesa: el mismo fondo de la pantalla
     def area(x, y, h, tx, ty, sx, sy, p, c):
         l = bpy.data.lights.new('a', 'AREA'); l.shape = 'RECTANGLE'; l.size = sx; l.size_y = sy; l.energy = p; l.color = c; o = bpy.data.objects.new('a', l); o.location = (x, -y, h); COL.objects.link(o)
         from mathutils import Vector; o.rotation_euler = (Vector((tx, -ty, 0)) - o.location).to_track_quat('-Z', 'Y').to_euler()
-    area(-6, 8, 80, 26, 45, 26, 26, 105000, (1, .9, .76)); area(66, 40, 85, 26, 55, 34, 34, 60000, (.66, .88, 1)); area(24, 118, 60, 25, 80, 40, 14, 26000, (.8, .95, 1))
+    area(-22, -66, 86, 24, 50, 24, 24, 270000, (1, .93, .82)); area(100, 30, 70, 26, 55, 30, 30, 60000, (.5, .8, 1)); area(24, 122, 60, 25, 76, 44, 14, 30000, (.85, .95, 1))      # fuera del ángulo de espejo de la cámara
 K = M.camara(); cd = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cd); COL.objects.link(co); E.camera = co
 co.location = K['pos']; co.rotation_euler = (math.pi / 2 - K['elev'], 0, 0)
 cd.sensor_fit = 'HORIZONTAL'; cd.sensor_width = 36; cd.lens = K['foc'] / M.IMG_W * 36; cd.shift_y = (K['cy'] - M.IMG_H / 2) / M.IMG_W; cd.clip_end = 1000
 R = E.render; R.engine = 'CYCLES'; R.resolution_x, R.resolution_y = M.IMG_W, M.IMG_H; R.resolution_percentage = int(100 * esc)
-E.cycles.samples = muestras; E.cycles.use_denoising = True; E.cycles.denoiser = 'OPENIMAGEDENOISE'; E.cycles.max_bounces = 6; E.cycles.seed = 5; E.cycles.sample_clamp_indirect = 4
+E.cycles.samples = muestras; E.cycles.use_denoising = True; E.cycles.denoiser = 'OPENIMAGEDENOISE'; E.cycles.max_bounces = 7; E.cycles.seed = 5; E.cycles.sample_clamp_indirect = 4
 E.view_settings.view_transform = 'Standard'; E.view_settings.look = 'None'; E.view_settings.exposure = -.15 if not SOLO_LUZ else 0
 R.image_settings.file_format = 'PNG'; R.film_transparent = pase == 'riel'; R.image_settings.color_mode = 'RGBA' if pase == 'riel' else 'RGB'
-REG = {'coral': (4, 40, 21, 52), 'paletas': (11, 75, 38, 91.5), 'helice': (.2, 30.5, 6, 37.6), 'embolo': (48.8, 89.5, 53.6, 97), 'delantal': (.5, 92, 48, 97)}
+REG = {'coral': (4, 40, 21, 52), 'paletas': (11, 75, 38, 91.5), 'helice': (.2, 30.5, 6, 37.6), 'embolo': (48.8, 89.5, 53.6, 97), 'delantal': (.5, 92, 48, 97), 'prueba': (.5, 36, 48, 60)}
 for p, (x0, y0, x1, y1) in REG.items():
     if n(p) is not None or pase == p:
         q = [M.proy(x, y, h) for x in (x0, x1) for y in (y0, y1) for h in (0, 3)]

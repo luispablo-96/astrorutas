@@ -36,7 +36,7 @@ public final class BolaCromada {
             double nx = (x0 + i + .5 - cx) / rp, ny = -(y0 + j + .5 - cy) / rp, d2 = nx * nx + ny * ny, d = Math.sqrt(d2), a = (1 - d) * rp + .5;
             double os = 0;                                  // sombra sobre el tablero, no sobre los objetos altos
             if (sombra && a < 1) {
-                double q = Math.hypot(nx - .42, ny + .5) / 1.45; if (q < 1) os = Math.pow(1 - q * q, 1.4) * .78;
+                double q = Math.hypot(nx - .42, ny + .5) / 1.45; if (q < 1) os = Math.pow(1 - q * q, 1.4) * .88;
                 if (os > 0 && altura(i, j, esc, ox, oy) > .5) os = 0;
             }
             if (a <= 0) { if (os > 0) px[k] = (int) (os * 255) << 24 | 0x00050e; continue; }
@@ -50,18 +50,18 @@ public final class BolaCromada {
             if (cielo < 1) {
                 double t = z / Math.max(.05, -rh); int ex = (int) ((bx + rx * t) * 3), ey = (int) ((by - rY * t) * 3);
                 double f = 1 / (1 + t * .035);
-                if (ex < 0 || ey < 0 || ex >= EW || ey >= EH) { r = 26; g = 48; b = 64; }
-                else { int c = (t > 4.5 ? lejos : entorno)[ey * EW + ex]; r = (c >> 16 & 255) * f * 1.05 + 10; g = (c >> 8 & 255) * f * 1.05 + 14; b = (c & 255) * f * 1.05 + 18; }
+                if (ex < 0 || ey < 0 || ex >= EW || ey >= EH) { r = 40; g = 66; b = 88; }
+                else { int c = (t > 4.5 ? lejos : entorno)[ey * EW + ex]; r = (c >> 16 & 255) * f * 1.5 + 26; g = (c >> 8 & 255) * f * 1.45 + 32; b = (c & 255) * f * 1.4 + 38; }
                 pr = r; pg = g; pb = b;
             }
             if (cielo > 0) {
-                double q = Math.max(0, Math.min(1, rh)); r = 70 + 90 * q; g = 98 + 95 * q; b = 118 + 98 * q;
+                double q = Math.max(0, Math.min(1, rh)); r = 112 + 118 * q; g = 142 + 100 * q; b = 164 + 88 * q;
                 double l1 = rx * -.42 + rY * .45 + rh * .79, l2 = rx * .5 + rY * -.1 + rh * .86;     // dos focos
                 double s1 = brillo(l1, .93, .965), s2 = brillo(l2, .955, .98) * .55;
                 r += 220 * s1 + 120 * s2; g += 205 * s1 + 170 * s2; b += 180 * s1 + 190 * s2;
             }
             r = r * cielo + pr * (1 - cielo); g = g * cielo + pg * (1 - cielo); b = b * cielo + pb * (1 - cielo);
-            double som = .62 + .38 * Math.min(1, nz * 1.7); r *= som; g *= som; b *= som;
+            double som = .66 + .34 * Math.min(1, nz * 1.7); r *= som; g *= som; b *= som;
             double al = Math.min(1, a), to = al + os * (1 - al); al /= to;
             px[k] = (int) (to * 255) << 24 | c(r * al) << 16 | c(g * al) << 8 | c(b * al);
         }

@@ -4,8 +4,11 @@ from PIL import Image, ImageFilter, ImageDraw
 import mesa as M
 S = sys.argv[1]; A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 ab = lambda n, m='RGB': Image.open(os.path.join(S, n + '.png')).convert(m)
-W, H = M.IMG_W, M.IMG_H; esc = W / 1536
-base = ab('base'); base.save(os.path.join(A, 'mesa.webp'), quality=91, method=6)
+W, H = M.IMG_W, M.IMG_H; F = W / 1728
+base = ab('base'); base.save(os.path.join(A, 'mesa.webp'), quality=88, method=6)
+ab('cartel').save(os.path.join(A, 'cartel.webp'), quality=88, method=6)
+from tablero import causticas
+Image.fromarray(np.dstack([(np.clip(causticas(768), 0, 1) * 255).astype(np.uint8)] * 3)).resize((512, 512), Image.LANCZOS).save(os.path.join(A, 'agua.webp'), quality=85, method=6)
 piezas = {'parches': [], 'luces': []}                    # nombre, imagen, dx, dy
 reg = lambda n: [int(v) for v in open(os.path.join(S, n + '.txt')).read().split()]
 
@@ -17,7 +20,7 @@ def pluma(im, m=8):
 def dif(im, x, y):
     """Solo lo que cambia frente a la base, con máscara suave."""
     b = np.asarray(base.crop((x, y, x + im.width, y + im.height))).astype(np.int16); d = np.abs(np.asarray(im).astype(np.int16) - b).max(2)
-    m = Image.fromarray(((d > 14) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(2))
+    m = Image.fromarray(((d > 14) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(2.5))
     im = im.convert('RGBA'); im.putalpha(m); return im
 def recorta(im, x, y):
     b = im.getchannel('A').getbbox(); return im.crop(b), x + b[0], y + b[1]
@@ -35,6 +38,11 @@ def radial(n, f):
     v = (np.arange(n) + .5) / n * 2 - 1; r = np.hypot(*np.meshgrid(v, v)); return f(np.clip(r, 0, 1))
 s = Image.new('RGBA', (96, 96), (0, 5, 14, 255)); s.putalpha(Image.fromarray((radial(96, lambda r: (1 - r ** 2) ** 1.5) * 190).astype(np.uint8))); piezas['parches'].append(('SOMBRA', s, 0, 0))
 g = (radial(192, lambda r: (1 - r) ** 2.2) * 255).astype(np.uint8); piezas['luces'].append(('HALO', Image.fromarray(np.dstack([g] * 3)), 0, 0))
+# onda, chispa y burbuja
+def gris(n, f): v = np.clip(radial(n, f), 0, 1); return Image.fromarray(np.dstack([(v * 255).astype(np.uint8)] * 3))
+piezas['luces'].append(('ONDA', gris(192, lambda r: np.exp(-((r - .82) / .055) ** 2) + .35 * np.exp(-((r - .72) / .12) ** 2) * (r < .84)), 0, 0))
+piezas['luces'].append(('CHISPA', gris(48, lambda r: np.clip(1.5 * (1 - r) ** 2.6 + (r < .22), 0, 1) * (r < 1)), 0, 0))
+q = np.asarray(gris(96, lambda r: .55 * np.exp(-((r - .8) / .07) ** 2) + .12 * (r < .8))).astype(np.float32); v = (np.arange(96) + .5) / 48 - 1; X, Y = np.meshgrid(v, v); q += (255 * np.exp(-(((X + .32) / .15) ** 2 + ((Y + .36) / .11) ** 2)))[..., None]; piezas['luces'].append(('BURBUJA', Image.fromarray((np.clip(q, 0, 255) * np.array([.7, .95, 1])).astype(np.uint8)), 0, 0))
 # luces: cada una con su resplandor, recortada con máscara radial para no llevarse a la vecina
 L = ab('luces')
 def recorte_luz(nom, x, y, h, r, resplandor, todo=False):
@@ -42,9 +50,10 @@ def recorte_luz(nom, x, y, h, r, resplandor, todo=False):
     c = (int(u) - R, int(v) - R, int(u) + R, int(v) + R); im = np.asarray(L.crop(c)).astype(np.float32); q = (np.arange(2 * R) + .5) / R - 1; d = np.hypot(*np.meshgrid(q, q)) * resplandor
     nuc = im * np.clip((1.28 - d) / .1, 0, 1)[..., None] if not todo else im * np.clip((resplandor - d) / .3, 0, 1)[..., None]
     halo = np.asarray(Image.fromarray(np.clip(nuc, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r * e * .55))).astype(np.float32) * np.clip((resplandor - d) / 1.0, 0, 1)[..., None]
+    if not todo: nuc = nuc * (np.clip(1.12 - .5 * d ** 2, .55, 1.1) * (1 + .07 * np.sin(np.arctan2(*np.meshgrid(q, q)) * 28)))[..., None] + np.clip(nuc.max(2) / 255, 0, 1)[..., None] * (70 * np.exp(-(d / .42) ** 2))[..., None]      # lente con facetas y centro caliente
     out = np.clip(nuc * (.8 if not todo else .6) + halo * (.75 if not todo else .3), 0, 255).astype(np.uint8)
     piezas['luces'].append((nom, Image.fromarray(out), c[0], c[1]))
-for n, x, y, r, c, f, _ in M.LUCES: recorte_luz(n, x, y, 2.4 if f == 'b' else 0, r * (1.35 if f == 'f' else 1.05), 2.5 if f != 'b' else 1.9, f == 'b')
+for n, x, y, r, c, f, _ in M.LUCES: recorte_luz(n, x, y, 2.4 if f == 'b' else 0, r * (1.35 if f == 'f' else 1.05), 3.4 if f != 'b' else 1.9, f == 'b')
 for i, f in enumerate((lambda x: x, M.esp)):
     cx = sum(f(p[0]) for p in M.SLING) / 3; cy = sum(p[1] for p in M.SLING) / 3; recorte_luz('SLING%d' % i, cx, cy, 2, 4.2, 1.9, True)
 for i, x in enumerate((3.6, 50.4)): recorte_luz('OJO%d' % i, x, 3.4, 3.3, 2.2, 2.0, True)
@@ -52,13 +61,13 @@ for i, x in enumerate((3.6, 50.4)): recorte_luz('OJO%d' % i, x, 3.4, 3.3, 2.2, 2
 r = ab('riel', 'RGBA'); b = r.getchannel('A').getbbox(); piezas['riel'] = [('RIEL', r.crop(b), b[0], b[1])]
 lin = []
 for at, ps in piezas.items():
-    ps = sorted(ps, key=lambda p: -p[1].height); AN = 2048 if at == 'parches' else 1536 if at == 'luces' else ps[0][1].width; x = y = alto = 0; pos = []
+    ps = sorted(ps, key=lambda p: -p[1].height); AN = int(2048 * F) if at == 'parches' else 2048 if at == 'luces' else ps[0][1].width; x = y = alto = 0; pos = []
     for n, im, dx, dy in ps:
         if x + im.width > AN: x = 0; y += alto + 2; alto = 0
         pos.append((x, y)); x += im.width + 2; alto = max(alto, im.height)
     hoja = Image.new('RGBA' if at != 'luces' else 'RGB', (AN, y + alto)); 
     for (n, im, dx, dy), (x, y) in zip(ps, pos): hoja.paste(im, (x, y)); lin.append('%s %s %d %d %d %d %d %d' % (n, at, x, y, im.width, im.height, dx, dy))
-    hoja.save(os.path.join(A, at + '.webp'), quality=90, method=6); print(at, hoja.size)
+    hoja.save(os.path.join(A, at + '.webp'), quality=88, method=6); print(at, hoja.size)
 open(os.path.join(A, 'atlas.txt'), 'w').write('\n'.join(lin) + '\n')
 # alturas (para tapar la bola detrás de los objetos), a la mitad de resolución; sin las piezas móviles
 z = np.asarray(ab('fondo_z', 'L')).copy()

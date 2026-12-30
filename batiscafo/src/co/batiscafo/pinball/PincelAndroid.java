@@ -6,7 +6,7 @@ import java.io.*;
 
 final class PincelAndroid implements Pincel {
     Canvas c; int w, h;
-    private final Bitmap[] img = new Bitmap[4]; private final int[] div = new int[4];
+    private final Bitmap[] img = new Bitmap[HOJAS.length]; private final int[] div = new int[HOJAS.length];
     private final Bitmap[] bolas = new Bitmap[4];
     private final Paint pi = new Paint(Paint.FILTER_BITMAP_FLAG), pf = new Paint(Paint.ANTI_ALIAS_FLAG), pt = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG), pb = new Paint();
     private final PorterDuffXfermode suma = new PorterDuffXfermode(PorterDuff.Mode.ADD);
@@ -15,8 +15,7 @@ final class PincelAndroid implements Pincel {
 
     /** lado: lado menor de la pantalla en px; en pantallas pequeñas se cargan las imágenes a la mitad. */
     PincelAndroid(AssetManager a, int lado) throws IOException {
-        String[] n = {"mesa.webp", "parches.webp", "luces.webp", "riel.webp"};
-        for (int i = 0; i < 4; i++) img[i] = leer(a, n[i], div[i] = lado < 800 ? 2 : 1, true);
+        for (int i = 0; i < HOJAS.length; i++) img[i] = leer(a, HOJAS[i] + ".webp", div[i] = lado < 800 ? 2 : 1, true);
         letra = Typeface.createFromAsset(a, "letra.ttf"); titulo = Typeface.createFromAsset(a, "titulo.ttf");
     }
     static Bitmap leer(AssetManager a, String n, int div, boolean gpu) throws IOException {
@@ -33,6 +32,24 @@ final class PincelAndroid implements Pincel {
     }
     @Override public void rect(float x, float y, float an, float al, float r, int color) {
         pf.setStyle(Paint.Style.FILL); pf.setColor(color); if (r <= 0) c.drawRect(x, y, x + an, y + al, pf); else { d.set(x, y, x + an, y + al); c.drawRoundRect(d, r, r, pf); }
+    }
+    private final java.util.HashMap<Long, Shader> tonos = new java.util.HashMap<>();
+    @Override public void degradado(float x, float y, float an, float al, float r, int c1, int c2) {
+        long k = ((long) c1 * 31 + c2) * 1000003L ^ (long) (y * 8) << 32 ^ (long) (al * 8); Shader g = tonos.get(k);
+        if (g == null) { if (tonos.size() > 200) tonos.clear(); tonos.put(k, g = new LinearGradient(0, y, 0, y + al, c1, c2, Shader.TileMode.CLAMP)); }
+        pf.setStyle(Paint.Style.FILL); pf.setColor(0xff000000); pf.setShader(g); d.set(x, y, x + an, y + al); if (r <= 0) c.drawRect(d, pf); else c.drawRoundRect(d, r, r, pf); pf.setShader(null);
+    }
+    private final Paint pc = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); private BitmapShader sc; private final Matrix mc = new Matrix(); private int deQuien = -1;
+    @Override public void cartel(int k, float x, float y, float an, float al, float r) {
+        if (deQuien != k) { sc = new BitmapShader(img[k], Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); pc.setShader(sc); deQuien = k; }
+        float e = Math.max(an / img[k].getWidth(), al / img[k].getHeight()); mc.setScale(e, e); mc.postTranslate(x + (an - img[k].getWidth() * e) / 2, y + (al - img[k].getHeight() * e) / 2); sc.setLocalMatrix(mc);
+        d.set(x, y, x + an, y + al); c.drawRoundRect(d, r, r, pc);
+    }
+    private final Paint pa = new Paint(Paint.FILTER_BITMAP_FLAG); private BitmapShader sa; private final Matrix ma = new Matrix();
+    @Override public void repetir(int k, float x, float y, float an, float al, float lado, float dx, float dy, float alfa, int tinte) {
+        if (sa == null) { sa = new BitmapShader(img[k], Shader.TileMode.REPEAT, Shader.TileMode.REPEAT); pa.setShader(sa); pa.setXfermode(suma); }      // siempre la misma imagen
+        float e = lado / img[k].getWidth(); ma.setScale(e, e); ma.postTranslate(x + dx % lado, y + dy % lado); sa.setLocalMatrix(ma);
+        ColorFilter f = filtros.get(tinte); if (f == null) filtros.put(tinte, f = new PorterDuffColorFilter(tinte, PorterDuff.Mode.MULTIPLY)); pa.setColorFilter(f); pa.setAlpha(Math.round(alfa * 255)); c.drawRect(x, y, x + an, y + al, pa);
     }
     @Override public void marco(float x, float y, float an, float al, float r, float g, int color) {
         pf.setStyle(Paint.Style.STROKE); pf.setStrokeWidth(g); pf.setColor(color); d.set(x + g / 2, y + g / 2, x + an - g / 2, y + al - g / 2); c.drawRoundRect(d, r, r, pf);

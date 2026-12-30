@@ -5,7 +5,7 @@ import java.util.*;
 /** Pantallas, controles, luces y dibujo. No depende de Android. */
 public final class Juego implements Reglas.Salida {
     public enum Pantalla { MENU, JUEGO, PAUSA, FIN, AYUDA, AJUSTES, RECORDS }
-    private static final int NARANJA = 0xffffa838, CREMA = 0xfff6ecd0, CIAN = 0xff5ce9f2, GRIS = 0xff8fb0bd, PANEL = 0xf0041a28, LATON = 0xffc98f3c, ROJO = 0xffff5a3c;
+    private static final int NARANJA = 0xffffa838, CREMA = 0xfff6ecd0, CIAN = 0xff5ce9f2, GRIS = 0xff8fb0bd, LATON = 0xffc98f3c, ROJO = 0xffff5a3c;
 
     public final Mesa m; public final Reglas r; private final Atlas atlas; private final BolaCromada bola; private final Plataforma p;
     public Pantalla pantalla = Pantalla.MENU; private Pantalla volver = Pantalla.MENU;
@@ -13,7 +13,7 @@ public final class Juego implements Reglas.Salida {
     private final double[] brillo; private final Map<String, Double> destellos = new HashMap<>();
     private double puntosVista; private int puesto = -1;
     private double resto;
-    private boolean vibra, efectos, musica, empujones, verFps;
+    private boolean vibra, efectos, musica, empujones, verFps, altos;
 
     private static final class Boton { float x, y, w, h; String id; }
     private final List<Boton> botones = new ArrayList<>();
@@ -25,7 +25,7 @@ public final class Juego implements Reglas.Salida {
 
     public Juego(Mesa m, Atlas a, BolaCromada b, Plataforma p, long semilla) {
         this.m = m; atlas = a; bola = b; this.p = p; r = new Reglas(m, this, semilla); brillo = new double[m.luces.size()];
-        vibra = p.lee("vibra", 1) == 1; efectos = p.lee("efectos", 1) == 1; musica = p.lee("musica", 1) == 1; empujones = p.lee("empujones", 1) == 1; verFps = p.lee("fps", 0) == 1;
+        vibra = p.lee("vibra", 1) == 1; efectos = p.lee("efectos", 1) == 1; musica = p.lee("musica", 1) == 1; empujones = p.lee("empujones", 1) == 1; verFps = p.lee("fps", 0) == 1; altos = p.lee("graficos", 1) == 1;
         ponMusica();
     }
     public void margenes(float arriba, float abajo) { margenArriba = arriba; margenAbajo = abajo; W = 0; }
@@ -33,7 +33,7 @@ public final class Juego implements Reglas.Salida {
     // ------------------------------------------------------------------ salida de las reglas
     @Override public void sonido(String id, double v, double x) { if (efectos) p.toca(id, (float) v, (float) Math.max(-1, Math.min(1, (x - 27) / 34))); }
     @Override public void mensaje(String a, String b, double s) { msjA = a; msjB = b; tMensaje = s; }
-    @Override public void destello(String l) { destellos.put(l, 1.0); }
+    @Override public void destello(String l) { destellos.put(l, 1.0); chispazo(l); }
     @Override public void vibrar(int ms) { if (vibra) p.vibrar(ms); }
     @Override public void finDeJuego() {
         puesto = guardaRecord(r.puntos, r.rango); ir(Pantalla.FIN); soltarTodo(); sonido("ascenso", .7, 27);
@@ -114,6 +114,7 @@ public final class Juego implements Reglas.Salida {
             case "a_efectos": efectos = !efectos; p.guarda("efectos", efectos ? 1 : 0); break;
             case "a_vibra": vibra = !vibra; p.guarda("vibra", vibra ? 1 : 0); vibrar(40); break;
             case "a_empujones": empujones = !empujones; p.guarda("empujones", empujones ? 1 : 0); break;
+            case "a_graf": altos = !altos; p.guarda("graficos", altos ? 1 : 0); efectosV.clear(); break;
             case "a_res": p.cambiaResolucion(); break;
             case "a_fps": verFps = !verFps; p.guarda("fps", verFps ? 1 : 0); break;
             default: throw new IllegalArgumentException(id);
@@ -127,9 +128,10 @@ public final class Juego implements Reglas.Salida {
         dt = Math.min(dt, .05);
         if (pantalla == Pantalla.JUEGO) {
             if (carga >= 0) carga = Math.min(1, carga + dt / 1.25);
-            resto = r.avanzar(dt); r.vigilarLanzamiento(); r.girar(dt); if (tMensaje > 0) tMensaje -= dt;
+            long antes = r.puntos; resto = r.avanzar(dt); estelas(); if (r.puntos - antes >= 500 && r.activa) flota(r.puntos - antes); r.vigilarLanzamiento(); r.girar(dt); if (tMensaje > 0) tMensaje -= dt;
             boolean ten = r.elegida >= 0 || r.multibola(); if (ten != tensionAntes) { tensionAntes = ten; ponMusica(); }
         }
+        for (int i = efectosV.size() - 1; i >= 0; i--) { Efecto e = efectosV.get(i); if (pantalla == Pantalla.PAUSA) break; e.edad += dt; if (e.edad >= e.vida) { efectosV.remove(i); continue; } e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= Math.max(0, 1 - dt * 3); e.vy *= Math.max(0, 1 - dt * 3); }
         double falta = r.puntos - puntosVista; puntosVista = Math.abs(falta) < 10 ? r.puntos : puntosVista + falta * Math.min(1, dt * 9);
         for (Map.Entry<String, Double> e : destellos.entrySet()) e.setValue(Math.max(0, e.getValue() - dt * 3.2));
         for (int i = 0; i < brillo.length; i++) { double q = meta(m.luces.get(i)); brillo[i] += (q - brillo[i]) * Math.min(1, dt * (q > brillo[i] ? 30 : 11)); }
@@ -164,6 +166,56 @@ public final class Juego implements Reglas.Salida {
         return Math.max(si, d);
     }
 
+    // ------------------------------------------------------------------ chispas, ondas, estela y puntos flotantes (coordenadas de mesa, cm)
+    private static final class Efecto { String pieza, texto; double x, y, vx, vy, edad, vida, tam, crece; float alfa; int color; }
+    private final List<Efecto> efectosV = new ArrayList<>(); private final Random azar = new Random(1); private double ultX = 27, ultY = 40; private final double[] estX = new double[4], estY = new double[4];
+    private Efecto efecto(String pieza, double x, double y, double vida, double tam, double crece, double alfa, int color) {
+        Efecto e = new Efecto(); e.pieza = pieza; e.x = x; e.y = y; e.vida = vida; e.tam = tam; e.crece = crece; e.alfa = (float) alfa; e.color = color; if (efectosV.size() < 140) efectosV.add(e); return e;
+    }
+    private void chispazo(String l) {
+        double x = 27, y = 40, d = 1e9; for (Mesa.Luz q : m.luces) if (q.id.equals(l)) { x = q.x; y = q.y; }
+        boolean golpe = l.startsWith("MEDUSA") || l.startsWith("SLING") || l.startsWith("ABATIBLE") || l.startsWith("BLANCO");
+        if (golpe) for (Fisica.Bola b : r.f.bolas) { double q = l.startsWith("SLING") ? (l.endsWith("0") == b.x < 24.5 ? 0 : 1e6) + Math.abs(b.y - 72) : Math.hypot(b.x - x, b.y - y); if (q < d) { d = q; ultX = b.x; ultY = b.y; } }
+        else { ultX = x; ultY = y; }
+        if (!altos) return;
+        int c = l.startsWith("MEDUSA") ? 0xffff86cf : l.startsWith("SLING") ? 0xffffa040 : l.startsWith("ABATIBLE") ? 0xffff62b0 : l.startsWith("BLANCO") ? 0xff5cffa0 : 0xff62e6ff;
+        efecto("ONDA", golpe && l.startsWith("MEDUSA") ? x : ultX, golpe && l.startsWith("MEDUSA") ? y : ultY, .42, golpe ? 5 : 3, 34, .8, c);
+        if (golpe) for (int i = 0; i < 12; i++) { double a = azar.nextDouble() * 6.283, v = 16 + 46 * azar.nextDouble(); Efecto e = efecto("CHISPA", ultX, ultY, .28 + .35 * azar.nextDouble(), .9 + azar.nextDouble(), -1, 1, i % 3 == 0 ? 0xffffffff : c); e.vx = Math.cos(a) * v; e.vy = Math.sin(a) * v; }
+    }
+    private void flota(long pts) {
+        int n = 0; for (Efecto e : efectosV) if (e.texto != null) { n++; if (e.edad < .12 && Math.abs(e.y - ultY) < 3) e.y -= 2.4; }
+        if (n > 6) return; Efecto e = efecto(null, ultX, ultY - 3, pts >= 5000 ? 1.3 : .8, pts >= 5000 ? 3.1 : pts >= 2000 ? 2.4 : 1.9, 0, 1, pts >= 5000 ? NARANJA : CREMA); e.texto = "+" + Reglas.miles(pts); e.vy = -14;
+    }
+    private void estelas() {
+        if (!altos) return;
+        for (int k = 0; k < Math.min(4, r.f.bolas.size()); k++) {
+            Fisica.Bola b = r.f.bolas.get(k); double v = Math.hypot(b.vx, b.vy), dx = b.x - estX[k], dy = b.y - estY[k], d = Math.hypot(dx, dy); if (b.estado != Fisica.LIBRE || v < 70 || d > 14) { estX[k] = b.x; estY[k] = b.y; continue; }
+            for (; d >= 1.1; d -= 1.1) { double q = 1.1 / d; estX[k] += (b.x - estX[k]) * q; estY[k] += (b.y - estY[k]) * q; efecto("HALO", estX[k], estY[k], .2, 4.6, -10, Math.min(.42, (v - 70) / 400), 0xff7fdcff); }
+        }
+    }
+    private void dibujaEfectos(Pincel c, boolean encima) {
+        for (int i = 0; i < efectosV.size(); i++) {
+            Efecto e = efectosV.get(i); if (encima == "HALO".equals(e.pieza)) continue;
+            m.proyectar(e.x, e.y, encima ? 2.4 : R0, o); double k = m.cam[0] / o[2] * esc, f = 1 - e.edad / e.vida; float x = ox + (float) o[0] * esc, y = oy + (float) o[1] * esc;
+            if (e.texto != null) { float s = (float) (e.tam * k * Math.min(1, .5 + e.edad * 6)); int al = (int) (255 * Math.min(1, f * 2.2)) << 24; c.texto(e.texto, x + s * .06f, y + s * .07f, s, al >>> 25 << 24 | 0x00040e, 0, true); c.texto(e.texto, x, y, s, al | e.color & 0xffffff, 0, true); continue; }
+            float s = (float) (Math.max(.1, e.tam + e.crece * e.edad) * k); Atlas.Pieza q = atlas.de(e.pieza); c.imagen(q.img, q.sx, q.sy, q.w, q.h, x - s / 2, y - s / 2, s, s, (float) (e.alfa * f), true, e.color);
+        }
+    }
+    private static final double R0 = 1.3;
+    /** Luz del agua: dos capas de cáusticas que se cruzan sobre la mesa. */
+    private void agua(Pincel c) {
+        if (!altos) return;
+        for (int i = 0; i < 2; i++) {
+            float a = (float) (.085 + .02 * Math.sin(t * .7 + i * 2)), v = mw / (i == 0 ? 1.15f : 1.6f);
+            c.repetir(Pincel.AGUA, ox + mw * .03f, oy + mh * .012f, mw * .94f, mh * .935f, v, (float) (t * (i == 0 ? .021 : -.017)) * v, (float) (t * (i == 0 ? .012 : .019)) * v, a, i == 0 ? 0xff9ff4ff : 0xff6fd0ff);
+        }
+    }
+    private void burbujas(Pincel c, float x, float y, float w, float h, int n, float alfa) {
+        if (!altos || h < u()) return;
+        Atlas.Pieza q = atlas.de("BURBUJA");
+        for (int i = 0; i < n; i++) { double f = i * .618034 % 1, v = .035 + .05 * (i * .37 % 1), k = (t * v + f * 7.3) % 1; float s = u() * (float) (.22 + .75 * Math.pow(i * .73 % 1, 2)), px = x + w * (float) ((i * .7548 + .02 * Math.sin(t * 1.3 + i * 2)) % 1), py = y + h * (float) (1 - k); c.imagen(q.img, q.sx, q.sy, q.w, q.h, px - s / 2, py - s / 2, s, s, alfa * (float) Math.min(1, Math.min(k, 1 - k) * 6), true, -1); }
+    }
+
     // ------------------------------------------------------------------ dibujo
     private void medidas(Pincel c) {
         if (W == c.ancho() && H == c.alto()) return;
@@ -186,7 +238,8 @@ public final class Juego implements Reglas.Salida {
 
     public void dibujar(Pincel c) {
         medidas(c); botones.clear();
-        c.rect(0, 0, W, H, 0, 0xff020c14);
+        c.rect(0, 0, W, H, 0, 0xff020c14); if (my + mh < H) c.degradado(0, my + mh * .9f, W, H - my - mh * .9f, 0, 0xff020c14, 0xff06324a);
+        burbujas(c, 0, 0, W, H, 34, .5f);
         ox = mx + (float) (r.f.empujeX * esc * 22); oy = my + (float) (r.f.empujeY * esc * 22);
         c.imagen(Pincel.MESA, 0, 0, m.imgW, m.imgH, ox, oy, mw, mh, 1, false, -1);
         pieza(c, "EMBOLO" + (int) Math.round(Math.max(0, carga) * 5), 1, false, -1);
@@ -199,6 +252,7 @@ public final class Juego implements Reglas.Salida {
             pieza(c, "OJO" + i, (float) (.35 + .3 * Math.sin(t * 1.3 + i * 2)), true, -1);
         }
         // bolas: primero las del piso, luego el riel y las que van encima
+        dibujaEfectos(c, false);
         for (int k = 0; k < r.f.bolas.size(); k++) if (r.f.bolas.get(k).estado == Fisica.LIBRE) bola(c, k);
         for (Fisica.Bola b : r.f.bolas) if (b.estado == Fisica.RIEL) sombra(c, b);
         pieza(c, "RIEL", 1, false, -1);
@@ -208,6 +262,7 @@ public final class Juego implements Reglas.Salida {
             Mesa.Circ q = m.medusas.get(i); m.proyectar(q.x, q.y, 2, o); float s = (float) ((9 + (1 - d) * 12) * m.cam[0] / o[2] * esc); Atlas.Pieza h = atlas.de("HALO");
             c.imagen(h.img, h.sx, h.sy, h.w, h.h, ox + (float) o[0] * esc - s / 2, oy + (float) o[1] * esc - s / 2, s, s, (float) d * .6f, true, TINTES[r.nivelMedusas]);
         }
+        agua(c); dibujaEfectos(c, true);
         panel(c);
         switch (pantalla) {
             case MENU: menu(c); break;
@@ -232,13 +287,15 @@ public final class Juego implements Reglas.Salida {
     }
 
     private void ajusta(Pincel c, String s, float x, float y, float tam, float max, int color, int al, boolean tit) {
-        float w = c.medir(s, tam, tit); if (w > max) tam *= max / w; c.texto(s, x, y, tam, color, al, tit);
+        float w = c.medir(s, tam, tit); if (w > max) tam *= max / w; if (tit) c.texto(s, x + tam * .035f, y + tam * .06f, tam, 0xd0000812, al, true); c.texto(s, x, y, tam, color, al, tit);
     }
     private void panel(Pincel c) {
         float x = panX, y = panY, w = panW, h = panH, g = Math.max(2, u() * .1f);
-        c.rect(x, y, w, h, u() * .5f, PANEL); c.marco(x, y, w, h, u() * .5f, g, LATON);
         boolean juega = pantalla == Pantalla.JUEGO || pantalla == Pantalla.PAUSA;
-        if (!juega && pantalla != Pantalla.FIN) {
+        c.cartel(Pincel.CARTEL, x, y, w, h, u() * .5f); boolean titulo = !juega && pantalla != Pantalla.FIN;
+        if (titulo) c.degradado(x, y, w, h, u() * .5f, 0x00020c1c, 0x99020c1c); else c.degradado(x, y, w, h, u() * .5f, 0xb0031426, 0xd8020c1c);
+        c.marco(x - g, y - g, w + 2 * g, h + 2 * g, u() * .5f + g, g * 2.4f, 0xff3a2408); c.marco(x - g * .6f, y - g * .6f, w + 1.2f * g, h + 1.2f * g, u() * .5f + g * .6f, g * 1.4f, LATON); c.marco(x + g, y + g, w - 2 * g, h - 2 * g, u() * .5f - g, Math.max(1, g * .35f), 0x66ffe2a8);
+        if (titulo) {
             ajusta(c, "PINBALL", x + w / 2, y + h * (ancha ? .42f : .58f), h * (ancha ? .2f : .44f), w * .88f, NARANJA, 0, true);
             ajusta(c, "DE LAS PROFUNDIDADES", x + w / 2, y + h * (ancha ? .56f : .82f), h * (ancha ? .06f : .14f), w * .84f, CIAN, 0, false); return;
         }
@@ -253,7 +310,7 @@ public final class Juego implements Reglas.Salida {
             float f = h / 10;
             ajusta(c, pts, x + w / 2, y + f * 2.1f, f * 1.45f, w * .9f, CREMA, 0, true);
             c.texto(bolaTxt, x + pad * 2, y + f * 3.3f, f * .62f, GRIS, -1, false); c.texto("×" + Reglas.MULTI[r.multi], x + w - pad * 2, y + f * 3.3f, f * .8f, r.multi > 0 ? ROJO : GRIS, 1, true);
-            c.rect(x + pad, y + f * 3.8f, w - 2 * pad, f * 2.9f, f * .3f, 0xff010a12);
+            c.degradado(x + pad, y + f * 3.8f, w - 2 * pad, f * 2.9f, f * .3f, 0xe0000610, 0xe0031a2c); c.marco(x + pad, y + f * 3.8f, w - 2 * pad, f * 2.9f, f * .3f, Math.max(1, g * .4f), 0x663fa6bc);
             ajusta(c, a, x + w / 2, y + f * 5.05f, f * .82f, w * .86f, ca, 0, true); ajusta(c, b, x + w / 2, y + f * 6.1f, f * .62f, w * .86f, CREMA, 0, false);
             oxigeno(c, x + pad, y + f * 7.0f, w - 2 * pad, f * .4f);
             ajusta(c, Reglas.RANGOS[r.rango], x + w / 2, y + f * 8.5f, f * .7f, w * .86f, NARANJA, 0, true); c.texto(prof, x + w / 2, y + f * 9.45f, f * .62f, CIAN, 0, false);
@@ -262,7 +319,7 @@ public final class Juego implements Reglas.Salida {
             float izq = x + pad, der = x + w - pad - (pantalla == Pantalla.JUEGO ? bt + pad * .7f : 0);
             ajusta(c, pts, izq, y + h * .33f, h * .29f, (der - izq) * .66f, CREMA, -1, true);
             c.texto(bolaTxt, der, y + h * .2f, h * .125f, GRIS, 1, false); c.texto("CAMPO ×" + Reglas.MULTI[r.multi], der, y + h * .36f, h * .125f, r.multi > 0 ? ROJO : GRIS, 1, true);
-            c.rect(x + pad * .6f, y + h * .42f, w - pad * 1.2f, h * .37f, h * .06f, 0xff010a12);
+            c.degradado(x + pad * .6f, y + h * .42f, w - pad * 1.2f, h * .37f, h * .06f, 0xe0000610, 0xe0031a2c); c.marco(x + pad * .6f, y + h * .42f, w - pad * 1.2f, h * .37f, h * .06f, Math.max(1, g * .4f), 0x663fa6bc);
             ajusta(c, a, x + w / 2, y + h * .585f, h * .15f, w * .9f, ca, 0, true); ajusta(c, b, x + w / 2, y + h * .735f, h * .115f, w * .9f, CREMA, 0, false);
             ajusta(c, Reglas.RANGOS[r.rango], izq, y + h * .93f, h * .11f, w * .4f, NARANJA, -1, true); c.texto(prof, x + w - pad, y + h * .93f, h * .11f, CIAN, 1, false);
             oxigeno(c, x + w * .42f, y + h * .855f, w * .3f, h * .07f);
@@ -279,7 +336,9 @@ public final class Juego implements Reglas.Salida {
     private void zona(String id, float x, float y, float w, float h) { Boton b = new Boton(); b.id = id; b.x = x; b.y = y; b.w = w; b.h = h; botones.add(b); }
     private void boton(Pincel c, String id, String txt, float x, float y, float w, float h, boolean fuerte) {
         boolean pres = dedos.containsValue("B:" + id);
-        c.rect(x, y, w, h, h * .28f, fuerte ? (pres ? 0xffd97e1c : 0xfff39a2e) : (pres ? 0xff17566c : 0xf00b3344)); c.marco(x, y, w, h, h * .28f, Math.max(2, h * .035f), fuerte ? 0xffffd98a : 0xff2b7f92);
+        c.rect(x, y + h * .07f, w, h, h * .28f, 0x88000610);
+        if (fuerte) c.degradado(x, y, w, h, h * .28f, pres ? 0xffd98a2a : 0xffffbe52, pres ? 0xffb8560c : 0xffe9761a); else c.degradado(x, y, w, h, h * .28f, pres ? 0xff2a86a0 : 0xf41a5a74, pres ? 0xff124a60 : 0xf4082a42);
+        c.degradado(x + h * .12f, y + h * .07f, w - h * .24f, h * .34f, h * .17f, fuerte ? 0x70ffffff : 0x30bff4ff, 0x00ffffff); c.marco(x, y, w, h, h * .28f, Math.max(2, h * .035f), fuerte ? 0xffffe2a0 : 0xff3fa6bc);
         float tam = h * .42f, a = c.medir(txt, tam, true); if (a > w * .9f) tam *= w * .9f / a; c.texto(txt, x + w / 2, y + h * .5f + tam * .35f, tam, fuerte ? 0xff10222c : CREMA, 0, true); zona(id, x, y, w, h);
     }
     private float cx() { return mx + mw / 2; }
@@ -287,7 +346,7 @@ public final class Juego implements Reglas.Salida {
     private void velo(Pincel c) { c.rect(0, ancha ? 0 : my, W, ancha ? H : H - my, 0, 0x99010a14); }
 
     private void menu(Pincel c) {
-        c.rect(0, ancha ? 0 : my, W, ancha ? H : H - my, 0, 0x55010a14);
+        c.rect(0, ancha ? 0 : my, W, ancha ? H : H - my, 0, 0x40010a14);
         float w = anchoCaja() * .8f, h = u() * 2.5f, x = cx() - w / 2, s = h * 1.2f; String act = p.textoActualizacion(); int n = act == null ? 4 : 5; float y = my + mh * .56f - n * s / 2;
         boton(c, "jugar", "JUGAR", x, y, w, h, true); y += s; boton(c, "records", "RÉCORDS", x, y, w, h, false); y += s; boton(c, "ayuda", "CÓMO SE JUEGA", x, y, w, h, false); y += s; boton(c, "ajustes", "AJUSTES", x, y, w, h, false); y += s;
         if (act != null) boton(c, "actualizar", act, x, y, w, h, false);
@@ -295,7 +354,7 @@ public final class Juego implements Reglas.Salida {
     }
     private float caja(Pincel c, String tit, float alto) {
         velo(c); float w = anchoCaja(), x = cx() - w / 2, y = my + Math.max(u() * .4f, (mh - alto) * .42f);
-        c.rect(x, y, w, alto, u() * .6f, 0xf4041a28); c.marco(x, y, w, alto, u() * .6f, Math.max(2, u() * .1f), LATON); ajusta(c, tit, cx(), y + u() * 1.75f, u() * 1.35f, w * .88f, NARANJA, 0, true); return y;
+        c.degradado(x, y, w, alto, u() * .6f, 0xf40a3048, 0xf6020e20); c.marco(x, y, w, alto, u() * .6f, Math.max(2, u() * .1f), LATON); ajusta(c, tit, cx(), y + u() * 1.75f, u() * 1.35f, w * .88f, NARANJA, 0, true); return y;
     }
     private void pausa(Pincel c) {
         float h = u() * 2.4f, y = caja(c, "PAUSA", u() * 16.2f) + u() * 2.9f, w = anchoCaja() * .8f, x = cx() - w / 2;
@@ -315,8 +374,8 @@ public final class Juego implements Reglas.Salida {
         float y = caja(c, "RÉCORDS", u() * 15f), w = anchoCaja(), x = cx() - w / 2; filas(c, x, y + u() * 4, w); boton(c, "volver", "VOLVER", cx() - w * .3f, y + u() * 11.9f, w * .6f, u() * 2.3f, true);
     }
     private void ajustes(Pincel c) {
-        float y = caja(c, "AJUSTES", u() * 21.2f) + u() * 2.8f, w = anchoCaja() * .88f, x = cx() - w / 2, h = u() * 2.1f;
-        String[][] b = {{"a_musica", "MÚSICA: " + sn(musica)}, {"a_efectos", "EFECTOS: " + sn(efectos)}, {"a_vibra", "VIBRACIÓN: " + sn(vibra)}, {"a_empujones", "EMPUJAR LA MESA: " + sn(empujones)}, {"a_res", "RESOLUCIÓN: " + p.textoResolucion()}, {"a_fps", "MOSTRAR FPS: " + sn(verFps)}, {"volver", "VOLVER"}};
+        float y = caja(c, "AJUSTES", u() * 23.7f) + u() * 2.8f, w = anchoCaja() * .88f, x = cx() - w / 2, h = u() * 2.1f;
+        String[][] b = {{"a_musica", "MÚSICA: " + sn(musica)}, {"a_efectos", "EFECTOS: " + sn(efectos)}, {"a_vibra", "VIBRACIÓN: " + sn(vibra)}, {"a_empujones", "EMPUJAR LA MESA: " + sn(empujones)}, {"a_graf", "GRÁFICOS: " + (altos ? "ALTOS" : "BÁSICOS")}, {"a_res", "RESOLUCIÓN: " + p.textoResolucion()}, {"a_fps", "MOSTRAR FPS: " + sn(verFps)}, {"volver", "VOLVER"}};
         for (String[] q : b) { boton(c, q[0], q[1], x, y, w, h, q[0].equals("volver")); y += h * 1.2f; }
     }
     private static String sn(boolean b) { return b ? "SÍ" : "NO"; }

@@ -103,7 +103,7 @@ luz('CORRIENTE0', 11.8, 34.4, 0.85, VERDE); luz('CORRIENTE1', 43.4, 36.8, 0.8, V
 LANZADOR = (51.1, 90.0)
 
 # --- cámara (perspectiva de jugador) ------------------------------------------
-IMG_W, IMG_H = 1728, 2664
+IMG_W, IMG_H = 2160, 3330
 def camara():
     """Matriz 3x4: (x, -y, h, 1) -> (u*w, v*w, w) en píxeles del render; w = profundidad en cm."""
     elev = math.radians(66); dist = 205.0

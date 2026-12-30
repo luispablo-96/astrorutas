@@ -4,10 +4,10 @@ import java.awt.*; import java.awt.geom.*; import java.awt.image.*; import java.
 /** Dibuja el juego en una imagen, sin Android. java Captura <assets> <carpeta con PNG> <salida> <ancho> <alto> <escena> */
 public class Captura {
     static class P2D implements Pincel {
-        final BufferedImage im; final Graphics2D g; final BufferedImage[] hoja = new BufferedImage[4]; final Font le, ti;
+        final BufferedImage im; final Graphics2D g; final BufferedImage[] hoja = new BufferedImage[HOJAS.length]; final Font le, ti;
         P2D(String as, String png, int w, int h) throws Exception {
             im = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); g = im.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            String[] n = {"mesa", "parches", "luces", "riel"}; for (int i = 0; i < 4; i++) hoja[i] = ImageIO.read(new File(png, n[i] + ".png"));
+            for (int i = 0; i < HOJAS.length; i++) hoja[i] = ImageIO.read(new File(png, HOJAS[i] + ".png"));
             le = Font.createFont(0, new File(as, "letra.ttf")); ti = Font.createFont(0, new File(as, "titulo.ttf"));
         }
         public int ancho() { return im.getWidth(); } public int alto() { return im.getHeight(); }
@@ -18,6 +18,10 @@ public class Captura {
             for (int j = 0; j < H; j++) for (int i = 0; i < W; i++) { int a = X + i, b = Y + j; if (a < 0 || b < 0 || a >= im.getWidth() || b >= im.getHeight()) continue; int c = t.getRGB(i, j), d = im.getRGB(a, b), o = 0; for (int s = 0; s < 24; s += 8) o |= Math.min(255, (int) ((d >> s & 255) + (c >> s & 255) * al * (ti >> s & 255) / 255)) << s; im.setRGB(a, b, o); }
         }
         public void rect(float x, float y, float w, float h, float r, int c) { g.setColor(new Color(c, true)); g.fill(new RoundRectangle2D.Float(x, y, w, h, 2 * r, 2 * r)); }
+        public void degradado(float x, float y, float w, float h, float r, int a, int b) { g.setPaint(new GradientPaint(0, y, new Color(a, true), 0, y + h, new Color(b, true))); g.fill(new RoundRectangle2D.Float(x, y, w, h, 2 * r, 2 * r)); }
+        public void cartel(int k, float x, float y, float w, float h, float r) { float e = Math.max(w / hoja[k].getWidth(), h / hoja[k].getHeight()); float aw = hoja[k].getWidth() * e, ah = hoja[k].getHeight() * e; g.setPaint(new TexturePaint(hoja[k], new Rectangle2D.Float(x + (w - aw) / 2, y + (h - ah) / 2, aw, ah))); g.fill(new RoundRectangle2D.Float(x, y, w, h, 2 * r, 2 * r)); }
+        public void repetir(int k, float x, float y, float w, float h, float lado, float dx, float dy, float al, int ti) { BufferedImage r = hoja[k]; int n = r.getWidth();
+            for (int j = (int) y; j < y + h && j < im.getHeight(); j++) for (int i = (int) x; i < x + w && i < im.getWidth(); i++) { if (i < 0 || j < 0) continue; int c = r.getRGB(Math.floorMod((int) ((i - x - dx) * n / lado), n), Math.floorMod((int) ((j - y - dy) * n / lado), n)), d = im.getRGB(i, j), o = 0; for (int s = 0; s < 24; s += 8) o |= Math.min(255, (int) ((d >> s & 255) + (c >> s & 255) * al * (ti >> s & 255) / 255)) << s; im.setRGB(i, j, o); } }
         public void marco(float x, float y, float w, float h, float r, float gr, int c) { g.setColor(new Color(c, true)); g.setStroke(new BasicStroke(gr)); g.draw(new RoundRectangle2D.Float(x + gr / 2, y + gr / 2, w - gr, h - gr, 2 * r, 2 * r)); }
         public void texto(String s, float x, float y, float t, int c, int al, boolean tit) { Font f = (tit ? ti : le).deriveFont(t); if (f.canDisplayUpTo(s) >= 0) throw new RuntimeException("la fuente no tiene: " + s); float w = medir(s, t, tit); g.setFont(f); g.setColor(new Color(c, true)); g.drawString(s, x - (al < 0 ? 0 : al == 0 ? w / 2 : w), y); }
         public float medir(String s, float t, boolean tit) { return (float) (tit ? ti : le).deriveFont(t).getStringBounds(s, g.getFontRenderContext()).getWidth(); }
@@ -26,7 +30,7 @@ public class Captura {
     static class Falsa implements Plataforma { Map<String, String> m = new HashMap<>(); Set<String> son = new TreeSet<>(); String act = "BUSCAR ACTUALIZACIÓN";
         public void toca(String i, float v, float l) { son.add(i); if (!new File(AS, "son/" + i + ".ogg").exists()) throw new RuntimeException("no existe el sonido " + i); } public void musica(String n, boolean s) { } public void vibrar(int ms) { }
         public int lee(String c, int d) { return m.containsKey(c) ? Integer.parseInt(m.get(c)) : d; } public void guarda(String c, int v) { m.put(c, "" + v); } public String leeTexto(String c) { return m.get(c); } public void guardaTexto(String c, String v) { m.put(c, v); }
-        public String textoActualizacion() { return act; } public void pulsaActualizar() { } public String textoResolucion() { return "MÁXIMA 1440×3168"; } public void cambiaResolucion() { } public String version() { return "1.1"; } public String infoPantalla() { return "144 de 144 Hz  ·  2.1 ms"; } }
+        public String textoActualizacion() { return act; } public void pulsaActualizar() { } public String textoResolucion() { return "MÁXIMA 1440×3168"; } public void cambiaResolucion() { } public String version() { return "1.2"; } public String infoPantalla() { return "144 de 144 Hz  ·  2.1 ms"; } }
     static String AS;
     static Juego nuevo(P2D c, Falsa f, String png) throws Exception {
         Mesa m; try (InputStream i = new FileInputStream(AS + "/mesa.txt")) { m = Mesa.leer(i); } Atlas a; try (InputStream i = new FileInputStream(AS + "/atlas.txt")) { a = Atlas.leer(i); }
@@ -41,7 +45,7 @@ public class Captura {
             case "menu": for (int i = 0; i < 90; i++) j.avanzar(.016); break;
             case "inicio": j.tecla("LANZAR", true); j.avanzar(.4); j.tecla("LANZAR", true); for (int i = 0; i < 38; i++) j.avanzar(.016); break;
             case "accion": j.tecla("LANZAR", true); j.avanzar(.1); j.r.f.bolas.clear(); j.r.puntos = 1284750; j.r.rango = 3; j.r.multi = 2; j.r.tMulti = 30; j.r.elegida = 9; j.r.oxigeno = 61; j.r.trio = 1; j.r.letra[0] = true; j.r.f.abatido[1] = true; j.r.nivelMedusas = 1; j.r.tMedusas = 50;
-                for (int i = 0; i < 40; i++) { j.r.f.bolas.clear(); pon(j, 30, 57, 0, 2); j.avanzar(.016); } j.r.f.bolas.clear(); j.r.paleta(0, true); j.avanzar(.05); j.destello("MEDUSA2"); j.avanzar(.016); j.r.f.bolas.clear();
+                for (int i = 0; i < 40; i++) { j.r.f.bolas.clear(); pon(j, 30, 57, 0, 2); j.avanzar(.016); } j.r.f.bolas.clear(); j.r.paleta(0, true); j.avanzar(.05); pon(j, 27, 25.6, 0, 0); j.destello("MEDUSA2"); j.r.puntos += 1000; for (int i = 0; i < 5; i++) j.avanzar(.016); j.r.f.bolas.clear();
                 pon(j, 26.8, 25.2, 0, 0); pon(j, 25, 80, 0, 0); pon(j, 16, 47, 5, 1); break;
             case "fin": j.tecla("LANZAR", true); j.r.puntos = 5412300; j.r.rango = 4; j.r.hechas = 1; j.finDeJuego(); for (int i = 0; i < 70; i++) j.avanzar(.016); break;
             case "ayuda": case "ajustes": case "records": case "pausa": {
