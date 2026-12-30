@@ -359,7 +359,7 @@ public final class Juego implements Reglas.Salida {
         float w = anchoCaja() * .8f, h = u() * 2.5f, x = cx() - w / 2, s = h * 1.2f; String act = p.textoActualizacion(); int n = act == null ? 4 : 5; float y = my + mh * .56f - n * s / 2;
         boton(c, "jugar", "JUGAR", x, y, w, h, true); y += s; boton(c, "records", "RÉCORDS", x, y, w, h, false); y += s; boton(c, "ayuda", "CÓMO SE JUEGA", x, y, w, h, false); y += s; boton(c, "ajustes", "AJUSTES", x, y, w, h, false); y += s;
         if (act != null) boton(c, "actualizar", act, x, y, w, h, false);
-        c.texto("versión " + p.version(), cx(), y + (act != null ? s : 0) + u() * .7f, u() * .62f, GRIS, 0, false);
+        ajusta(c, "versión " + p.version(), cx(), y + (act != null ? s : 0) + u() * .7f, u() * .66f, W, CREMA, 0, false);
     }
     private float caja(Pincel c, String tit, float alto) {
         velo(c); float w = anchoCaja(), x = cx() - w / 2, y = my + Math.max(u() * .4f, (mh - alto) * .42f);
