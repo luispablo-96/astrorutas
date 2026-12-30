@@ -9,8 +9,13 @@ public interface Plataforma {
     void guarda(String clave, int valor);
     String leeTexto(String clave);
     void guardaTexto(String clave, String valor);
-    /** null si no hay nada que mostrar. */
+    /** Texto del botón de actualizar: buscar, descargar o instalar, según el estado. */
     String textoActualizacion();
     void pulsaActualizar();
     String version();
+    /** Resolución de dibujo elegida, y pasar a la siguiente (máxima del equipo o una menor). */
+    String textoResolucion();
+    void cambiaResolucion();
+    /** Frecuencia actual y máxima de la pantalla y tiempo de dibujo, para el contador. */
+    String infoPantalla();
 }

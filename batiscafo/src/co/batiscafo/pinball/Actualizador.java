@@ -21,7 +21,7 @@ import org.json.JSONObject;
 final class Actualizador {
     static final String BASE = "https://raw.githubusercontent.com/luispablo-96/astrorutas/main/batiscafo/publicado/";
     private static final long MAXIMO = 80L << 20;
-    private enum E { NADA, HAY, BAJANDO, LISTA, INSTALANDO, ERROR }
+    private enum E { NADA, BUSCANDO, AL_DIA, SIN_RED, HAY, BAJANDO, LISTA, INSTALANDO, ERROR }
     private final Activity a; private volatile E estado = E.NADA; private volatile String detalle = ""; private volatile int avance;
     private volatile boolean ocupado; private boolean instalarAlBajar; private JSONObject v; private File apk; private long ultima;
     static volatile Actualizador vivo;
@@ -35,26 +35,29 @@ final class Actualizador {
             case LISTA: return permiso() ? "INSTALAR " + detalle : "DAR PERMISO PARA ACTUALIZAR";
             case INSTALANDO: return "INSTALANDO…";
             case ERROR: return "REINTENTAR ACTUALIZACIÓN";
-            default: return null;
+            case BUSCANDO: return "BUSCANDO…";
+            case AL_DIA: return "YA TIENES LA ÚLTIMA VERSIÓN";
+            case SIN_RED: return "SIN CONEXIÓN. REINTENTAR";
+            default: return "BUSCAR ACTUALIZACIÓN";
         }
     }
 
     private boolean permiso() { return Build.VERSION.SDK_INT < 26 || a.getPackageManager().canRequestPackageInstalls(); }
     private static int version(Activity a) throws Exception { return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionCode; }
 
-    /** Al abrir o volver al juego; como mucho una vez cada 10 minutos. */
-    void buscar() {
+    /** Al abrir o volver al juego, como mucho cada 10 minutos; o cuando se toca el botón (aMano). */
+    synchronized void buscar(boolean aMano) {
         long t = android.os.SystemClock.elapsedRealtime();
-        if (ocupado || estado == E.LISTA || estado == E.INSTALANDO || ultima != 0 && t - ultima < 600000) return;
-        ultima = t; ocupado = true;
+        if (ocupado || estado == E.BAJANDO || estado == E.LISTA || estado == E.INSTALANDO || !aMano && ultima != 0 && t - ultima < 600000) return;
+        ultima = t; ocupado = true; if (aMano) estado = E.BUSCANDO;
         new Thread(() -> {
             try {
                 JSONObject j = new JSONObject(new String(bajar(BASE + "version.json", 65536, null), "UTF-8"));
                 int cod = j.getInt("codigo"); long n = j.getLong("bytes"); String h = j.getString("sha256"), f = j.getString("apk");
                 if (cod <= 0 || n <= 0 || n > MAXIMO || !h.matches("[0-9a-f]{64}") || !f.matches("[A-Za-z0-9._-]+\\.apk")) throw new IOException("version.json inválido");
                 if (cod > version(a)) { v = j; detalle = j.getString("nombre"); estado = E.HAY; ocupado = false; if (!medida()) descargar(); }
-                else { File[] viejos = a.getCacheDir().listFiles((d, q) -> q.endsWith(".apk")); if (viejos != null) for (File q : viejos) q.delete(); }
-            } catch (Exception e) { Log.w("Batiscafo", "sin actualización: " + e); }      // sin red o sin publicar: el juego sigue igual
+                else { estado = aMano ? E.AL_DIA : E.NADA; File[] viejos = a.getCacheDir().listFiles((d, q) -> q.endsWith(".apk")); if (viejos != null) for (File q : viejos) q.delete(); }
+            } catch (Exception e) { Log.w("Batiscafo", "sin actualización: " + e); if (estado != E.HAY && estado != E.LISTA) estado = aMano ? E.SIN_RED : E.NADA; }      // sin red o sin publicar: el juego sigue igual
             finally { ocupado = false; }
         }, "busca").start();
     }
@@ -62,6 +65,7 @@ final class Actualizador {
 
     void pulsar() {
         switch (estado) {
+            case NADA: case AL_DIA: case SIN_RED: buscar(true); break;
             case HAY: case ERROR: instalarAlBajar = true; new Thread(this::descargar, "descarga").start(); break;
             case LISTA:
                 if (permiso()) new Thread(this::instalar, "instala").start();

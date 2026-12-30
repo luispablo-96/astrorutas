@@ -139,7 +139,7 @@ public final class Reglas implements Fisica.Oyente {
 
     // ------------------------------------------------------------------ puntos
     private long suma(long p) { if (f.falta) return 0; long t = p * MULTI[multi]; puntos += t; bono += p / 20; return t; }
-    private static String n(long v) { return String.format(Locale.ROOT, "%,d", v).replace(',', '.'); }
+    private static String n(long v) { StringBuilder b = new StringBuilder(Long.toString(v)); for (int i = b.length() - 3; i > (v < 0 ? 1 : 0); i -= 3) b.insert(i, '.'); return b.toString(); }
     public static String miles(long v) { return n(v); }
 
     private void evento(String e) {

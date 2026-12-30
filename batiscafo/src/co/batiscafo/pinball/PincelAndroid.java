@@ -16,11 +16,11 @@ final class PincelAndroid implements Pincel {
     /** lado: lado menor de la pantalla en px; en pantallas pequeñas se cargan las imágenes a la mitad. */
     PincelAndroid(AssetManager a, int lado) throws IOException {
         String[] n = {"mesa.webp", "parches.webp", "luces.webp", "riel.webp"};
-        for (int i = 0; i < 4; i++) img[i] = leer(a, n[i], div[i] = lado < 800 ? 2 : 1);
+        for (int i = 0; i < 4; i++) img[i] = leer(a, n[i], div[i] = lado < 800 ? 2 : 1, true);
         letra = Typeface.createFromAsset(a, "letra.ttf"); titulo = Typeface.createFromAsset(a, "titulo.ttf");
     }
-    static Bitmap leer(AssetManager a, String n, int div) throws IOException {
-        BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false; o.inSampleSize = div;
+    static Bitmap leer(AssetManager a, String n, int div, boolean gpu) throws IOException {
+        BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false; o.inSampleSize = div; if (gpu && android.os.Build.VERSION.SDK_INT >= 26) o.inPreferredConfig = Bitmap.Config.HARDWARE;   // vive en la GPU: no se copia al dibujar
         try (InputStream i = a.open(n)) { Bitmap b = BitmapFactory.decodeStream(i, null, o); if (b == null) throw new IOException("imagen dañada: " + n); return b; }
     }
     @Override public int ancho() { return w; }

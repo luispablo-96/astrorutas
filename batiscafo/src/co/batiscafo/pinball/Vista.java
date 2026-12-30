@@ -2,32 +2,81 @@ package co.batiscafo.pinball;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.view.MotionEvent;
-import android.view.View;
+import android.graphics.PixelFormat;
+import android.os.*;
+import android.util.Log;
+import android.view.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
-/** Dibuja al ritmo de la pantalla (60, 90, 120, 144 Hz...): pide un cuadro nuevo en cada refresco. */
-final class Vista extends View {
-    Juego juego; PincelAndroid pincel; boolean activa; private long antes;
-    Vista(Context c) { super(c); setFocusable(true); setKeepScreenOn(true); }
-    @Override protected void onDraw(Canvas c) {
-        if (juego == null) { c.drawColor(0xff020c14); return; }
-        long n = System.nanoTime();
-        double dt = antes == 0 ? 0 : (n - antes) / 1e9; antes = n;
-        pincel.c = c; pincel.w = getWidth(); pincel.h = getHeight();
-        juego.avanzar(dt); juego.dibujar(pincel);
-        if (activa) postInvalidateOnAnimation(); else antes = 0;
+/**
+ * Superficie propia con su hilo de dibujo, sincronizada con cada refresco de la pantalla (60, 90, 120, 144 Hz...).
+ * Pide la frecuencia con Surface.setFrameRate: sin eso, Android 15 deja muchos juegos en 60 Hz.
+ * Todo lo que toca a Juego ocurre en este hilo.
+ */
+final class Vista extends SurfaceView implements SurfaceHolder.Callback, Choreographer.FrameCallback {
+    volatile Juego juego; PincelAndroid pincel; volatile float hercios = 60; private int lado;     // lado menor pedido; 0 = resolución máxima del equipo
+    private final HandlerThread hilo = new HandlerThread("dibujo", android.os.Process.THREAD_PRIORITY_DISPLAY); private final Handler h;
+    private boolean lista, activa, corre; private volatile int ancho, alto; private long antes; volatile double msDibujo; Runnable alCambiar;
+
+    Vista(Context c) { super(c); setFocusable(true); setKeepScreenOn(true); hilo.start(); h = new Handler(hilo.getLooper()); getHolder().setFormat(PixelFormat.RGBX_8888); getHolder().addCallback(this); }
+
+    /** Ejecuta en el hilo de dibujo, donde vive el juego. */
+    void hacer(Runnable r) { h.post(r); }
+    void activar(boolean si) { h.post(() -> { activa = si; arrancar(); }); }
+    void cerrar() { h.post(() -> { activa = false; hilo.quit(); }); try { hilo.join(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+    private void arrancar() { if (corre || !activa || !lista || juego == null) return; corre = true; antes = 0; Choreographer.getInstance().postFrameCallback(this); }
+
+    /** Dibuja a menos resolución y deja que la pantalla amplíe. 0 = máxima. (Hilo de interfaz.) */
+    void resolucion(int l) { lado = l; aplicarTamano(getWidth(), getHeight()); }
+    private void aplicarTamano(int w, int al) {
+        if (w <= 0 || al <= 0) return;
+        int m = Math.min(w, al);
+        if (lado <= 0 || lado >= m) getHolder().setSizeFromLayout(); else getHolder().setFixedSize(Math.round(w * (float) lado / m), Math.round(al * (float) lado / m));
     }
-    void activar(boolean si) { activa = si; antes = 0; if (si) postInvalidateOnAnimation(); }
+    @Override protected void onSizeChanged(int w, int al, int w0, int al0) { super.onSizeChanged(w, al, w0, al0); post(() -> aplicarTamano(getWidth(), getHeight())); }
+    float escala() { return getWidth() > 0 && ancho > 0 ? (float) ancho / getWidth() : 1; }
+
+    @Override public void surfaceCreated(SurfaceHolder s) { }
+    @Override public void surfaceChanged(SurfaceHolder s, int f, int w, int al) {
+        pedirFrecuencia(); h.post(() -> { ancho = w; alto = al; lista = true; if (alCambiar != null) alCambiar.run(); arrancar(); });
+    }
+    @Override public void surfaceDestroyed(SurfaceHolder s) {      // no volver hasta que el hilo suelte la superficie
+        CountDownLatch c = new CountDownLatch(1); if (!h.post(() -> { lista = false; c.countDown(); })) return;
+        try { c.await(2, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+    void pedirFrecuencia() {
+        Surface s = getHolder().getSurface(); if (s == null || !s.isValid()) return;
+        if (Build.VERSION.SDK_INT >= 31) s.setFrameRate(hercios, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ALWAYS);
+        else if (Build.VERSION.SDK_INT >= 30) s.setFrameRate(hercios, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+    }
+
+    @Override public void doFrame(long t) {
+        if (!activa || !lista || juego == null) { corre = false; return; }
+        Choreographer.getInstance().postFrameCallback(this);
+        double dt = antes == 0 ? 0 : Math.max(0, (t - antes) / 1e9); antes = t; long ini = System.nanoTime();
+        juego.avanzar(dt);
+        Surface s = getHolder().getSurface(); if (!s.isValid()) return;
+        SurfaceHolder sh = getHolder(); boolean nuevo = Build.VERSION.SDK_INT >= 26; Canvas c;      // el holder impide que la superficie cambie a medio dibujar
+        try { c = nuevo ? sh.lockHardwareCanvas() : s.lockHardwareCanvas(); } catch (IllegalStateException | IllegalArgumentException e) { Log.w("Batiscafo", "superficie ocupada: " + e); return; }
+        if (c == null) return;
+        try { pincel.c = c; pincel.w = ancho; pincel.h = alto; juego.dibujar(pincel); } finally { if (nuevo) sh.unlockCanvasAndPost(c); else s.unlockCanvasAndPost(c); }
+        msDibujo += ((System.nanoTime() - ini) / 1e6 - msDibujo) * .05;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
-        if (juego == null) return true;
-        int i = e.getActionIndex();
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: juego.abajo(e.getPointerId(i), e.getX(i), e.getY(i)); break;
-            case MotionEvent.ACTION_UP: performClick(); juego.arriba(e.getPointerId(i), e.getX(i), e.getY(i)); break;
-            case MotionEvent.ACTION_POINTER_UP: juego.arriba(e.getPointerId(i), e.getX(i), e.getY(i)); break;
-            case MotionEvent.ACTION_CANCEL: juego.soltarTodo(); break;
-            default: break;
-        }
+        int i = e.getActionIndex(), id = e.getPointerId(i), a = e.getActionMasked(); float k = escala(), x = e.getX(i) * k, y = e.getY(i) * k;
+        if (a == MotionEvent.ACTION_UP) performClick();
+        if (a == MotionEvent.ACTION_MOVE) return true;
+        h.post(() -> {
+            if (juego == null) return;
+            switch (a) {
+                case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: juego.abajo(id, x, y); break;
+                case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: juego.arriba(id, x, y); break;
+                case MotionEvent.ACTION_CANCEL: juego.soltarTodo(); break;
+                default: break;
+            }
+        });
         return true;
     }
     @Override public boolean performClick() { return super.performClick(); }

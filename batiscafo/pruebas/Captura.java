@@ -23,10 +23,10 @@ public class Captura {
         public float medir(String s, float t, boolean tit) { return (float) (tit ? ti : le).deriveFont(t).getStringBounds(s, g.getFontRenderContext()).getWidth(); }
         public void bola(int k, int[] px, int n, int x, int y) { BufferedImage b = new BufferedImage(n, n, 2); b.setRGB(0, 0, n, n, px, 0, n); g.drawImage(b, x, y, null); }
     }
-    static class Falsa implements Plataforma { Map<String, String> m = new HashMap<>(); Set<String> son = new TreeSet<>(); String act;
+    static class Falsa implements Plataforma { Map<String, String> m = new HashMap<>(); Set<String> son = new TreeSet<>(); String act = "BUSCAR ACTUALIZACIÓN";
         public void toca(String i, float v, float l) { son.add(i); if (!new File(AS, "son/" + i + ".ogg").exists()) throw new RuntimeException("no existe el sonido " + i); } public void musica(String n, boolean s) { } public void vibrar(int ms) { }
         public int lee(String c, int d) { return m.containsKey(c) ? Integer.parseInt(m.get(c)) : d; } public void guarda(String c, int v) { m.put(c, "" + v); } public String leeTexto(String c) { return m.get(c); } public void guardaTexto(String c, String v) { m.put(c, v); }
-        public String textoActualizacion() { return act; } public void pulsaActualizar() { } public String version() { return "1.0"; } }
+        public String textoActualizacion() { return act; } public void pulsaActualizar() { } public String textoResolucion() { return "MÁXIMA 1440×3168"; } public void cambiaResolucion() { } public String version() { return "1.1"; } public String infoPantalla() { return "144 de 144 Hz  ·  2.1 ms"; } }
     static String AS;
     static Juego nuevo(P2D c, Falsa f, String png) throws Exception {
         Mesa m; try (InputStream i = new FileInputStream(AS + "/mesa.txt")) { m = Mesa.leer(i); } Atlas a; try (InputStream i = new FileInputStream(AS + "/atlas.txt")) { a = Atlas.leer(i); }
@@ -38,7 +38,7 @@ public class Captura {
     public static void main(String[] a) throws Exception {
         AS = a[0]; P2D c = new P2D(AS, a[1], Integer.parseInt(a[3]), Integer.parseInt(a[4])); Falsa f = new Falsa(); f.m.put("records", "4120500:3;988000:1;320150:0"); Juego j = nuevo(c, f, a[1]); j.avanzar(.016); j.dibujar(c);
         switch (a[5]) {
-            case "menu": f.act = "ACTUALIZAR A 1.1"; for (int i = 0; i < 90; i++) j.avanzar(.016); break;
+            case "menu": for (int i = 0; i < 90; i++) j.avanzar(.016); break;
             case "inicio": j.tecla("LANZAR", true); j.avanzar(.4); j.tecla("LANZAR", true); for (int i = 0; i < 38; i++) j.avanzar(.016); break;
             case "accion": j.tecla("LANZAR", true); j.avanzar(.1); j.r.f.bolas.clear(); j.r.puntos = 1284750; j.r.rango = 3; j.r.multi = 2; j.r.tMulti = 30; j.r.elegida = 9; j.r.oxigeno = 61; j.r.trio = 1; j.r.letra[0] = true; j.r.f.abatido[1] = true; j.r.nivelMedusas = 1; j.r.tMedusas = 50;
                 for (int i = 0; i < 40; i++) { j.r.f.bolas.clear(); pon(j, 30, 57, 0, 2); j.avanzar(.016); } j.r.f.bolas.clear(); j.r.paleta(0, true); j.avanzar(.05); j.destello("MEDUSA2"); j.avanzar(.016); j.r.f.bolas.clear();

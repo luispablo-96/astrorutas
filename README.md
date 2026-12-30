@@ -12,10 +12,12 @@ Los créditos y licencias están en [LICENCIAS.txt](LICENCIAS.txt). SkyRoads per
 
 ---
 
-# Batiscafo
+# Pinball de las profundidades
 
-Pinball original de exploración abisal para Android 7.0 o superior: cuatro medusas, rampa, 12 inmersiones, 9 rangos y multibola. Resolución nativa y la frecuencia más alta de la pantalla.
+Pinball original de exploración abisal para Android 7.0 o superior: cuatro medusas, rampa, 12 inmersiones, 9 rangos y multibola. Usa la resolución máxima del equipo, o una menor si la eliges, y la frecuencia más alta de la pantalla.
 
-**[Descargar Batiscafo 1.0](https://raw.githubusercontent.com/luispablo-96/astrorutas/main/batiscafo/publicado/Batiscafo-1.0.apk)**
+**[Descargar Pinball 1.1](https://raw.githubusercontent.com/luispablo-96/astrorutas/main/batiscafo/publicado/Pinball-1.1.apk)**
+
+Se instala una sola vez. Las versiones nuevas se buscan al abrir el juego o con el botón **Buscar actualización**.
 
 El código, las pruebas y la forma de publicar versiones están en [batiscafo/LEEME.md](batiscafo/LEEME.md).

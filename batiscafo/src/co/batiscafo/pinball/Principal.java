@@ -9,14 +9,16 @@ import android.view.*;
 import java.io.*;
 
 public final class Principal extends Activity implements Plataforma {
-    private Vista vista; private SonidoAndroid sonido; private Actualizador act; private Vibrator vib; private SharedPreferences datos; private String version = "?";
-    private boolean visible;
+    private Vista vista; private volatile SonidoAndroid sonido; private Actualizador act; private Vibrator vib; private SharedPreferences datos; private String version = "?";
+    private volatile boolean visible; private float maximo = 60;
+    // sonido, música y vibración van en su propio hilo para no robarle tiempo al dibujo
+    private final HandlerThread hiloEfectos = new HandlerThread("efectos", android.os.Process.THREAD_PRIORITY_AUDIO); private Handler efectos;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); datos = getSharedPreferences("batiscafo", MODE_PRIVATE); vib = (Vibrator) getSystemService(VIBRATOR_SERVICE); act = new Actualizador(this); setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        super.onCreate(b); hiloEfectos.start(); efectos = new Handler(hiloEfectos.getLooper()); datos = getSharedPreferences("batiscafo", MODE_PRIVATE); vib = (Vibrator) getSystemService(VIBRATOR_SERVICE); act = new Actualizador(this); setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { Log.w("Batiscafo", e); }
         if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams p = getWindow().getAttributes(); p.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(p); }
-        vista = new Vista(this); setContentView(vista); pantallaCompleta(); maximaFrecuencia();
+        vista = new Vista(this); setContentView(vista); pantallaCompleta(); maximaFrecuencia(); vista.resolucion(datos.getInt("lado", 0)); vista.alCambiar = () -> runOnUiThread(this::margenes);
         vista.setOnApplyWindowInsetsListener((v, i) -> { margenes(); return i; });
         new Thread(this::cargar, "carga").start();
     }
@@ -24,34 +26,36 @@ public final class Principal extends Activity implements Plataforma {
         try {
             Mesa m; Atlas at; try (InputStream i = getAssets().open("mesa.txt")) { m = Mesa.leer(i); } try (InputStream i = getAssets().open("atlas.txt")) { at = Atlas.leer(i); }
             Point t = new Point(); getWindowManager().getDefaultDisplay().getRealSize(t); PincelAndroid p = new PincelAndroid(getAssets(), Math.min(t.x, t.y));
-            Bitmap c = PincelAndroid.leer(getAssets(), "mesa.webp", 4); int w = c.getWidth(), h = c.getHeight(); int[] px = new int[w * h]; c.getPixels(px, 0, w, 0, 0, w, h); c.recycle();
-            Bitmap z = PincelAndroid.leer(getAssets(), "alturas.png", 1); int aw = z.getWidth(), ah = z.getHeight(); int[] q = new int[aw * ah]; z.getPixels(q, 0, aw, 0, 0, aw, ah); z.recycle(); byte[] alt = new byte[q.length]; for (int i = 0; i < q.length; i++) alt[i] = (byte) (q[i] & 255);
+            Bitmap c = PincelAndroid.leer(getAssets(), "mesa.webp", 4, false); int w = c.getWidth(), h = c.getHeight(); int[] px = new int[w * h]; c.getPixels(px, 0, w, 0, 0, w, h); c.recycle();
+            Bitmap z = PincelAndroid.leer(getAssets(), "alturas.png", 1, false); int aw = z.getWidth(), ah = z.getHeight(); int[] q = new int[aw * ah]; z.getPixels(q, 0, aw, 0, 0, aw, ah); z.recycle(); byte[] alt = new byte[q.length]; for (int i = 0; i < q.length; i++) alt[i] = (byte) (q[i] & 255);
             SonidoAndroid s = new SonidoAndroid(this); BolaCromada bola = new BolaCromada(m, px, w, h, alt, aw, ah);
-            runOnUiThread(() -> { if (isDestroyed()) { s.cerrar(); return; } sonido = s; vista.pincel = p; vista.juego = new Juego(m, at, bola, this, System.nanoTime()); margenes(); s.visible(visible); vista.activar(visible); });
+            runOnUiThread(() -> { if (isDestroyed()) { s.cerrar(); return; } sonido = s; efectos.post(() -> s.visible(visible));
+                vista.hacer(() -> { vista.pincel = p; vista.juego = new Juego(m, at, bola, this, System.nanoTime()); }); margenes(); vista.activar(visible); });
         } catch (IOException e) { throw new RuntimeException("El APK está incompleto", e); }
     }
-    /** Pide el modo de pantalla con más hercios sin bajar la resolución actual. */
+    /** Pide el modo de pantalla con más hercios sin cambiar la resolución que el usuario eligió en el sistema. */
     private void maximaFrecuencia() {
         Display d = getWindowManager().getDefaultDisplay(); Display.Mode a = d.getMode(), mejor = a;
-        for (Display.Mode m : d.getSupportedModes()) if ((long) m.getPhysicalWidth() * m.getPhysicalHeight() >= (long) a.getPhysicalWidth() * a.getPhysicalHeight() && m.getRefreshRate() > mejor.getRefreshRate() + .5f) mejor = m;
-        WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = mejor.getModeId(); p.preferredRefreshRate = mejor.getRefreshRate(); getWindow().setAttributes(p);
-        if (Build.VERSION.SDK_INT >= 35) vista.setRequestedFrameRate(mejor.getRefreshRate());
+        for (Display.Mode m : d.getSupportedModes()) if (m.getPhysicalWidth() == a.getPhysicalWidth() && m.getPhysicalHeight() == a.getPhysicalHeight() && m.getRefreshRate() > mejor.getRefreshRate() + .5f) mejor = m;
+        WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = mejor.getModeId(); getWindow().setAttributes(p);
+        maximo = vista.hercios = mejor.getRefreshRate(); vista.pedirFrecuencia();
         Log.i("Batiscafo", "pantalla " + mejor.getPhysicalWidth() + "x" + mejor.getPhysicalHeight() + " a " + mejor.getRefreshRate() + " Hz");
     }
     private void margenes() {
-        if (vista.juego == null) return; WindowInsets i = vista.getRootWindowInsets(); int a = 0, b = 0;
+        WindowInsets i = vista.getRootWindowInsets(); int a = 0, b = 0;
         if (i != null && Build.VERSION.SDK_INT >= 28 && i.getDisplayCutout() != null) { a = i.getDisplayCutout().getSafeInsetTop(); b = i.getDisplayCutout().getSafeInsetBottom(); }
-        vista.juego.margenes(a, b);
+        final int x = a, y = b; vista.hacer(() -> { if (vista.juego != null) vista.juego.margenes(x * vista.escala(), y * vista.escala()); });
     }
     @SuppressWarnings("deprecation") private void pantallaCompleta() {
         if (Build.VERSION.SDK_INT >= 30) { getWindow().setDecorFitsSystemWindows(false); WindowInsetsController c = vista.getWindowInsetsController(); if (c != null) { c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); c.hide(WindowInsets.Type.systemBars()); } }
         else vista.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) pantallaCompleta(); else if (vista.juego != null) vista.juego.pausar(); }
-    @Override protected void onResume() { super.onResume(); visible = true; if (sonido != null) sonido.visible(true); vista.activar(vista.juego != null); act.buscar(); }
-    @Override protected void onPause() { visible = false; if (vista.juego != null) vista.juego.pausar(); if (sonido != null) sonido.visible(false); vista.activar(false); super.onPause(); }
-    @Override protected void onDestroy() { if (Actualizador.vivo == act) Actualizador.vivo = null; if (sonido != null) sonido.cerrar(); super.onDestroy(); }
-    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (vista.juego == null || !vista.juego.atras()) super.onBackPressed(); }
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) pantallaCompleta(); else pausar(); }
+    private void pausar() { vista.hacer(() -> { if (vista.juego != null) vista.juego.pausar(); }); }
+    @Override protected void onResume() { super.onResume(); visible = true; maximaFrecuencia(); efectos.post(() -> { if (sonido != null) sonido.visible(true); }); vista.activar(true); act.buscar(false); }
+    @Override protected void onPause() { visible = false; pausar(); efectos.post(() -> { if (sonido != null) sonido.visible(false); }); vista.activar(false); super.onPause(); }
+    @Override protected void onDestroy() { if (Actualizador.vivo == act) Actualizador.vivo = null; vista.cerrar(); efectos.post(() -> { if (sonido != null) sonido.cerrar(); sonido = null; hiloEfectos.quit(); }); super.onDestroy(); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { vista.hacer(() -> { if (vista.juego == null || !vista.juego.atras()) runOnUiThread(this::finish); }); }
 
     private static String accion(int k) {
         switch (k) {
@@ -62,18 +66,32 @@ public final class Principal extends Activity implements Plataforma {
             default: return null;
         }
     }
-    @Override public boolean onKeyDown(int k, KeyEvent e) { String a = accion(k); if (a == null || vista.juego == null) return super.onKeyDown(k, e); if (e.getRepeatCount() == 0) vista.juego.tecla(a, true); return true; }
-    @Override public boolean onKeyUp(int k, KeyEvent e) { String a = accion(k); if (a == null || vista.juego == null) return super.onKeyUp(k, e); vista.juego.tecla(a, false); return true; }
+    @Override public boolean onKeyDown(int k, KeyEvent e) { String a = accion(k); if (a == null || vista.juego == null) return super.onKeyDown(k, e); if (e.getRepeatCount() == 0) vista.hacer(() -> vista.juego.tecla(a, true)); return true; }
+    @Override public boolean onKeyUp(int k, KeyEvent e) { String a = accion(k); if (a == null || vista.juego == null) return super.onKeyUp(k, e); vista.hacer(() -> vista.juego.tecla(a, false)); return true; }
 
     // ---- Plataforma
-    @Override public void toca(String id, float v, float l) { sonido.toca(id, v, l); }
-    @Override public void musica(String n, boolean s) { sonido.musica(n, s); }
-    @SuppressWarnings("deprecation") @Override public void vibrar(int ms) { if (vib == null || !vib.hasVibrator()) return; if (Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)); else vib.vibrate(ms); }
+    @Override public void toca(String id, float v, float l) { efectos.post(() -> { if (sonido != null) sonido.toca(id, v, l); }); }
+    @Override public void musica(String n, boolean s) { efectos.post(() -> { if (sonido != null) sonido.musica(n, s); }); }
+    @SuppressWarnings("deprecation") @Override public void vibrar(int ms) { efectos.post(() -> { if (vib == null || !vib.hasVibrator()) return; if (Build.VERSION.SDK_INT >= 26) vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)); else vib.vibrate(ms); }); }
     @Override public int lee(String c, int d) { return datos.getInt(c, d); }
     @Override public void guarda(String c, int v) { datos.edit().putInt(c, v).apply(); }
     @Override public String leeTexto(String c) { return datos.getString(c, null); }
     @Override public void guardaTexto(String c, String v) { datos.edit().putString(c, v).apply(); }
     @Override public String textoActualizacion() { return act.texto(); }
     @Override public void pulsaActualizar() { act.pulsar(); }
+    @SuppressWarnings("deprecation") @Override public String infoPantalla() {
+        return Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()) + " de " + Math.round(maximo) + " Hz  ·  " + String.format(java.util.Locale.ROOT, "%.1f", vista.msDibujo) + " ms";
+    }
+    private static final int[] LADOS = {0, 1440, 1080, 720};
+    private int[] pantalla() { Point t = new Point(); getWindowManager().getDefaultDisplay().getRealSize(t); return new int[]{t.x, t.y}; }
+    private int lado() { int l = datos.getInt("lado", 0), m = Math.min(pantalla()[0], pantalla()[1]); return l < m ? l : 0; }
+    @Override public String textoResolucion() {
+        int[] p = pantalla(); int l = lado(), m = Math.min(p[0], p[1]); float k = l == 0 ? 1 : (float) l / m;
+        return (l == 0 ? "MÁXIMA " : "") + Math.round(p[0] * k) + "×" + Math.round(p[1] * k);
+    }
+    @Override public void cambiaResolucion() {
+        int m = Math.min(pantalla()[0], pantalla()[1]), l = lado(), i = 0; while (LADOS[i] != l) i++;
+        do { i = (i + 1) % LADOS.length; } while (LADOS[i] >= m); final int n = LADOS[i]; datos.edit().putInt("lado", n).apply(); runOnUiThread(() -> vista.resolucion(n));
+    }
     @Override public String version() { return version; }
 }

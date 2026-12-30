@@ -1,4 +1,6 @@
-# Batiscafo
+# Pinball de las profundidades
+
+La carpeta, el paquete (`co.batiscafo.pinball`) y la dirección de `publicado/` conservan el nombre inicial, Batiscafo: si cambian, los juegos instalados dejan de recibir actualizaciones.
 
 Pinball original de exploración abisal para Android 7.0 o superior. Mesa, gráficos, inmersiones, sonidos y música propios.
 
@@ -13,14 +15,14 @@ Pinball original de exploración abisal para Android 7.0 o superior. Mesa, gráf
 | `publicado/` | APK y `version.json` que lee el actualizador. |
 
 - **Física:** paso fijo de 1/1000 s, separada del dibujo. La bola se comporta igual a 60 o a 144 cuadros por segundo.
-- **Pantalla:** resolución nativa, en vertical u horizontal, con la frecuencia más alta que ofrezca el equipo. La mesa está renderizada a 1728×2664.
+- **Pantalla:** resolución nativa o una menor (Ajustes), en vertical u horizontal. `Vista` dibuja en su propio hilo y pide la frecuencia más alta con `Surface.setFrameRate`. No declarar `appCategory="game"`: desde Android 15 limita la app a 60 Hz. La mesa está renderizada a 1728×2664.
 
 ## Publicar una versión
 
 1. Subir el código y el nombre de versión:
 
 ```bash
-ANDROID_SDK=/ruta/sdk FIRMA=/ruta/batiscafo.p12 FIRMA_CLAVE=/ruta/clave.txt ./construir.sh 2 1.1 "Qué cambió"
+ANDROID_SDK=/ruta/sdk FIRMA=/ruta/batiscafo.p12 FIRMA_CLAVE=/ruta/clave.txt ./construir.sh 3 1.2 "Qué cambió"
 ```
 
 2. Llevar `publicado/` a la rama `main`. Los juegos instalados la encuentran al abrirse.

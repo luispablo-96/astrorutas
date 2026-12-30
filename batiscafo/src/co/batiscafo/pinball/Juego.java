@@ -114,15 +114,16 @@ public final class Juego implements Reglas.Salida {
             case "a_efectos": efectos = !efectos; p.guarda("efectos", efectos ? 1 : 0); break;
             case "a_vibra": vibra = !vibra; p.guarda("vibra", vibra ? 1 : 0); vibrar(40); break;
             case "a_empujones": empujones = !empujones; p.guarda("empujones", empujones ? 1 : 0); break;
+            case "a_res": p.cambiaResolucion(); break;
             case "a_fps": verFps = !verFps; p.guarda("fps", verFps ? 1 : 0); break;
             default: throw new IllegalArgumentException(id);
         }
     }
 
     // ------------------------------------------------------------------ tiempo
-    private boolean tensionAntes;
+    private boolean tensionAntes; private int cuadros; private double tCuadros; private String info = "";
     public void avanzar(double dt) {
-        t += dt; tPantalla += dt; if (dt > 0) fps += (1 / Math.max(dt, 1e-4) - fps) * .04;
+        t += dt; tPantalla += dt; cuadros++; tCuadros += dt; if (tCuadros >= .5) { fps = cuadros / tCuadros; cuadros = 0; tCuadros = 0; if (verFps) info = p.infoPantalla(); }
         dt = Math.min(dt, .05);
         if (pantalla == Pantalla.JUEGO) {
             if (carga >= 0) carga = Math.min(1, carga + dt / 1.25);
@@ -217,7 +218,7 @@ public final class Juego implements Reglas.Salida {
             case RECORDS: tabla(c); break;
             default: guias(c);
         }
-        if (verFps) c.texto(Math.round(fps) + " fps  " + (int) W + "×" + (int) H, W - W * .02f, H - margenAbajo - u() * .4f, u() * .62f, CIAN, 1, false);
+        if (verFps) c.texto(Math.round(fps) + " fps  ·  pantalla " + info + "  ·  " + (int) W + "×" + (int) H, W - W * .02f, H - margenAbajo - u() * .4f, u() * .62f, CIAN, 1, false);
     }
     private float u() { return Math.min(W, H) * .045f; }          // unidad de texto
 
@@ -238,8 +239,8 @@ public final class Juego implements Reglas.Salida {
         c.rect(x, y, w, h, u() * .5f, PANEL); c.marco(x, y, w, h, u() * .5f, g, LATON);
         boolean juega = pantalla == Pantalla.JUEGO || pantalla == Pantalla.PAUSA;
         if (!juega && pantalla != Pantalla.FIN) {
-            ajusta(c, "BATISCAFO", x + w / 2, y + h * (ancha ? .42f : .58f), h * (ancha ? .2f : .44f), w * .88f, NARANJA, 0, true);
-            ajusta(c, "PINBALL DE LAS PROFUNDIDADES", x + w / 2, y + h * (ancha ? .56f : .82f), h * (ancha ? .06f : .14f), w * .84f, CIAN, 0, false); return;
+            ajusta(c, "PINBALL", x + w / 2, y + h * (ancha ? .42f : .58f), h * (ancha ? .2f : .44f), w * .88f, NARANJA, 0, true);
+            ajusta(c, "DE LAS PROFUNDIDADES", x + w / 2, y + h * (ancha ? .56f : .82f), h * (ancha ? .06f : .14f), w * .84f, CIAN, 0, false); return;
         }
         String pts = Reglas.miles(Math.round(puntosVista)), bolaTxt = "BOLA " + Math.max(1, Math.min(r.bola, r.bolasTotales)) + "/" + r.bolasTotales + (r.extra > 0 ? " +" + r.extra : ""), prof = Reglas.miles(Math.round(r.profundidad())) + " m";
         boolean aviso = tMensaje > 0; String a, b; int ca = NARANJA;
@@ -314,8 +315,8 @@ public final class Juego implements Reglas.Salida {
         float y = caja(c, "RÉCORDS", u() * 15f), w = anchoCaja(), x = cx() - w / 2; filas(c, x, y + u() * 4, w); boton(c, "volver", "VOLVER", cx() - w * .3f, y + u() * 11.9f, w * .6f, u() * 2.3f, true);
     }
     private void ajustes(Pincel c) {
-        float y = caja(c, "AJUSTES", u() * 18.6f) + u() * 2.8f, w = anchoCaja() * .88f, x = cx() - w / 2, h = u() * 2.1f;
-        String[][] b = {{"a_musica", "MÚSICA: " + sn(musica)}, {"a_efectos", "EFECTOS: " + sn(efectos)}, {"a_vibra", "VIBRACIÓN: " + sn(vibra)}, {"a_empujones", "EMPUJAR LA MESA: " + sn(empujones)}, {"a_fps", "MOSTRAR FPS: " + sn(verFps)}, {"volver", "VOLVER"}};
+        float y = caja(c, "AJUSTES", u() * 21.2f) + u() * 2.8f, w = anchoCaja() * .88f, x = cx() - w / 2, h = u() * 2.1f;
+        String[][] b = {{"a_musica", "MÚSICA: " + sn(musica)}, {"a_efectos", "EFECTOS: " + sn(efectos)}, {"a_vibra", "VIBRACIÓN: " + sn(vibra)}, {"a_empujones", "EMPUJAR LA MESA: " + sn(empujones)}, {"a_res", "RESOLUCIÓN: " + p.textoResolucion()}, {"a_fps", "MOSTRAR FPS: " + sn(verFps)}, {"volver", "VOLVER"}};
         for (String[] q : b) { boton(c, q[0], q[1], x, y, w, h, q[0].equals("volver")); y += h * 1.2f; }
     }
     private static String sn(boolean b) { return b ? "SÍ" : "NO"; }

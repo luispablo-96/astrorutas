@@ -5,7 +5,7 @@ import mesa as M
 sal, pase = sys.argv[1], sys.argv[2]
 esc = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 muestras = int(sys.argv[4]) if len(sys.argv) > 4 else 96
-n = lambda pre: int(pase[len(pre):]) if pase.startswith(pre) else None
+n = lambda pre: int(pase[len(pre):]) if pase.startswith(pre) and pase != pre else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 E = bpy.context.scene; COL = E.collection
 SOLO_LUZ = pase == 'luces'
@@ -163,7 +163,7 @@ def escena():
     for x1, y1, x2, y2 in M.ABATIBLES: franja([(x1, y1), (x2, y2)], .3, .004, .012, NEGRO, w=0)
     # delantal inferior
     extruir('del', [(1.2, 92.6), (17, 94.4), (32, 94.4), (47.8, 92.6), (47.8, 97.2), (1.2, 97.2)], 2.6, 3.0, OSCURO, .12); franja([(1.2, 92.6), (17, 94.4), (32, 94.4), (47.8, 92.6)], .14, 2.9, 3.15, LATON)
-    f = bpy.data.fonts.load(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'assets', 'titulo.ttf'))); c = bpy.data.curves.new('t', 'FONT'); c.font = f; c.body = 'BATISCAFO'; c.size = 2.3; c.align_x = 'CENTER'; c.extrude = .1; c.bevel_depth = .03; c.space_character = 1.25; c.materials.append(LATON)
+    f = bpy.data.fonts.load(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'assets', 'titulo.ttf'))); c = bpy.data.curves.new('t', 'FONT'); c.font = f; c.body = 'PINBALL'; c.size = 2.3; c.align_x = 'CENTER'; c.extrude = .1; c.bevel_depth = .03; c.space_character = 1.25; c.materials.append(LATON)
     o = bpy.data.objects.new('t', c); o.location = (24.5, -96.8, 3.05); COL.objects.link(o)
     # hélice de la órbita
     k = n('helice') or 0; a = k * math.pi / 8; ca, sa = math.cos(a), math.sin(a); y0 = 35.0
@@ -215,9 +215,9 @@ R = E.render; R.engine = 'CYCLES'; R.resolution_x, R.resolution_y = M.IMG_W, M.I
 E.cycles.samples = muestras; E.cycles.use_denoising = True; E.cycles.denoiser = 'OPENIMAGEDENOISE'; E.cycles.max_bounces = 6; E.cycles.seed = 5; E.cycles.sample_clamp_indirect = 4
 E.view_settings.view_transform = 'Standard'; E.view_settings.look = 'None'; E.view_settings.exposure = -.15 if not SOLO_LUZ else 0
 R.image_settings.file_format = 'PNG'; R.film_transparent = pase == 'riel'; R.image_settings.color_mode = 'RGBA' if pase == 'riel' else 'RGB'
-REG = {'coral': (4, 40, 21, 52), 'paletas': (11, 75, 38, 91.5), 'helice': (.2, 30.5, 6, 37.6), 'embolo': (48.8, 89.5, 53.6, 97)}
+REG = {'coral': (4, 40, 21, 52), 'paletas': (11, 75, 38, 91.5), 'helice': (.2, 30.5, 6, 37.6), 'embolo': (48.8, 89.5, 53.6, 97), 'delantal': (.5, 92, 48, 97)}
 for p, (x0, y0, x1, y1) in REG.items():
-    if n(p) is not None:
+    if n(p) is not None or pase == p:
         q = [M.proy(x, y, h) for x in (x0, x1) for y in (y0, y1) for h in (0, 3)]
         R.use_border = True; R.use_crop_to_border = True
         a, b2 = max(0, min(v[0] for v in q)), min(M.IMG_W, max(v[0] for v in q)); c, d = max(0, min(v[1] for v in q)), min(M.IMG_H, max(v[1] for v in q))

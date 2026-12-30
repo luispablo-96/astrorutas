@@ -1,6 +1,6 @@
-Batiscafo - créditos y licencias
+Pinball (de las profundidades) - créditos y licencias
 
-Batiscafo es un pinball original: la mesa, los gráficos, las inmersiones, los
+Es un pinball original: la mesa, los gráficos, las inmersiones, los
 sonidos y la música se hicieron desde cero para este juego. No incluye archivos,
 imágenes, sonidos ni código de ningún otro pinball.
 

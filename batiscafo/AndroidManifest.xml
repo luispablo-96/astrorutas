@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <supports-screens android:smallScreens="true" android:normalScreens="true" android:largeScreens="true" android:xlargeScreens="true" android:anyDensity="true" />
-    <application android:label="Batiscafo" android:icon="@mipmap/icono" android:appCategory="game" android:allowBackup="true"
+    <application android:label="Pinball" android:icon="@mipmap/icono" android:enableOnBackInvokedCallback="false" android:allowBackup="true"
         android:hardwareAccelerated="true" android:largeHeap="true" android:resizeableActivity="true" android:theme="@style/Tema">
         <meta-data android:name="android.max_aspect" android:value="3.0" />
         <activity android:name=".Principal" android:exported="true" android:launchMode="singleTask" android:screenOrientation="fullUser"

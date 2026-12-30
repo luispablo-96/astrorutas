@@ -1,8 +1,8 @@
 {
- "codigo": 1,
- "nombre": "1.0",
- "apk": "Batiscafo-1.0.apk",
- "bytes": 3335062,
- "sha256": "7a1e6c4334ef222cb86d98ae925d3e3636ad35dbf2552faf2324cbaec53a8223",
- "notas": "Primera versión de Batiscafo"
+ "codigo": 2,
+ "nombre": "1.1",
+ "apk": "Pinball-1.1.apk",
+ "bytes": 3339158,
+ "sha256": "d2817926584349cd31a45b4d999eb7ba0d53c6738c89fd514a7d503492399dda",
+ "notas": "Más fluido en pantallas de 120 y 144 Hz, resolución ajustable y botón para buscar actualizaciones. Ahora se llama Pinball"
 }
