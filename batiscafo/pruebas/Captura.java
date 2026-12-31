@@ -40,9 +40,10 @@ public class Captura {
     static void pulsa(Juego j, P2D c, float x, float y) { j.abajo(9, x, y); j.arriba(9, x, y); j.avanzar(.016); j.dibujar(c); }
     static Fisica.Bola pon(Juego j, double x, double y, double h, int est) { Fisica.Bola b = j.r.f.nueva(x, y); b.h = h; b.estado = est; return b; }
     public static void main(String[] a) throws Exception {
-        AS = a[0]; P2D c = new P2D(AS, a[1], Integer.parseInt(a[3]), Integer.parseInt(a[4])); Falsa f = new Falsa(); f.m.put("records", "4120500:3;988000:1;320150:0"); Juego j = nuevo(c, f, a[1]); j.avanzar(.016); j.dibujar(c);
+        AS = a[0]; P2D c = new P2D(AS, a[1], Integer.parseInt(a[3]), Integer.parseInt(a[4])); Falsa f = new Falsa(); if (a.length > 6) f.m.put("fps", "1"); f.m.put("records", "4120500:3;988000:1;320150:0"); Juego j = nuevo(c, f, a[1]); j.avanzar(.016); j.dibujar(c);
         switch (a[5]) {
             case "menu": for (int i = 0; i < 90; i++) j.avanzar(.016); break;
+            case "limite": j.tecla("LANZAR", true); for (int i = 0; i < 300; i++) j.avanzar(.016); break;
             case "inicio": j.tecla("LANZAR", true); j.avanzar(.4); j.tecla("LANZAR", true); for (int i = 0; i < 38; i++) j.avanzar(.016); break;
             case "accion": j.tecla("LANZAR", true); j.avanzar(.1); j.r.f.bolas.clear(); j.r.puntos = 1284750; j.r.rango = 3; j.r.multi = 2; j.r.tMulti = 30; j.r.elegida = 9; j.r.oxigeno = 61; j.r.trio = 1; j.r.letra[0] = true; j.r.f.abatido[1] = true; j.r.nivelMedusas = 1; j.r.tMedusas = 50;
                 for (int i = 0; i < 40; i++) { j.r.f.bolas.clear(); pon(j, 30, 57, 0, 2); j.avanzar(.016); } j.r.f.bolas.clear(); j.r.paleta(0, true); j.avanzar(.05); pon(j, 27, 25.6, 0, 0); j.destello("MEDUSA2"); j.r.puntos += 1000; for (int i = 0; i < 5; i++) j.avanzar(.016); j.r.f.bolas.clear();
