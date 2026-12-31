@@ -9,7 +9,7 @@ public final class Juego implements Reglas.Salida {
 
     public final Mesa m; public final Reglas r; private final Atlas atlas; private final BolaCromada bola; private final Plataforma p;
     public Pantalla pantalla = Pantalla.MENU; private Pantalla volver = Pantalla.MENU;
-    private double t, tMensaje, carga = -1, tPantalla, fps = 60; private String msjA = "", msjB = "";
+    private double t, tMensaje, carga = -1, tPantalla, fps = 60; private String msjA = "", msjB = ""; private String limite; private int nLimite;
     private final double[] brillo; private final Map<String, Double> destellos = new HashMap<>();
     private double puntosVista; private int puesto = -1;
     private double resto;
@@ -124,7 +124,7 @@ public final class Juego implements Reglas.Salida {
     // ------------------------------------------------------------------ tiempo
     private boolean tensionAntes; private int cuadros; private double tCuadros; private String info = "";
     public void avanzar(double dt) {
-        t += dt; tPantalla += dt; cuadros++; tCuadros += dt; if (tCuadros >= .5) { fps = cuadros / tCuadros; cuadros = 0; tCuadros = 0; if (verFps) info = p.infoPantalla(); }
+        t += dt; tPantalla += dt; cuadros++; tCuadros += dt; if (tCuadros >= .5) { fps = cuadros / tCuadros; cuadros = 0; tCuadros = 0; if (verFps) { info = p.infoPantalla(); String q = p.motivoLimite(); nLimite = q == null ? 0 : nLimite + 1; limite = nLimite > 5 ? q : null; } }
         dt = Math.min(dt, .05);
         if (pantalla == Pantalla.JUEGO) {
             if (carga >= 0) carga = Math.min(1, carga + dt / 1.25);
@@ -283,6 +283,7 @@ public final class Juego implements Reglas.Salida {
             default: guias(c);
         }
         if (verFps) c.texto(Math.round(fps) + " fps  ·  pantalla " + info + "  ·  " + (int) W + "×" + (int) H, W - W * .02f, H - margenAbajo - u() * .4f, u() * .62f, CIAN, 1, false);
+        if (verFps && limite != null) ajusta(c, limite, W - W * .02f, H - margenAbajo - u() * 1.3f, u() * .62f, W * .94f, NARANJA, 1, false);
     }
     private float u() { return Math.min(W, H) * .045f; }          // unidad de texto
 

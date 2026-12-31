@@ -30,7 +30,7 @@ public class Captura {
     static class Falsa implements Plataforma { Map<String, String> m = new HashMap<>(); Set<String> son = new TreeSet<>(); String act = "BUSCAR ACTUALIZACIÓN";
         public void toca(String i, float v, float l) { son.add(i); if (!new File(AS, "son/" + i + ".ogg").exists()) throw new RuntimeException("no existe el sonido " + i); } public void musica(String n, boolean s) { } public void vibrar(int ms) { }
         public int lee(String c, int d) { return m.containsKey(c) ? Integer.parseInt(m.get(c)) : d; } public void guarda(String c, int v) { m.put(c, "" + v); } public String leeTexto(String c) { return m.get(c); } public void guardaTexto(String c, String v) { m.put(c, v); }
-        public String textoActualizacion() { return act; } public void pulsaActualizar() { } public String textoResolucion() { return "MÁXIMA 1440×3168"; } public void cambiaResolucion() { } public String version() { return "1.2"; } public String infoPantalla() { return "144 de 144 Hz  ·  2.1 ms"; } }
+        public String textoActualizacion() { return act; } public void pulsaActualizar() { } public String textoResolucion() { return "MÁXIMA 1440×3168"; } public void cambiaResolucion() { } public String version() { return "1.3"; } public String motivoLimite() { return "AHORRO DE BATERÍA ACTIVO: EL EQUIPO LIMITA A 60 HZ"; } public String infoPantalla() { return "144 de 144 Hz  ·  2.1 ms"; } }
     static String AS;
     static Juego nuevo(P2D c, Falsa f, String png) throws Exception {
         Mesa m; try (InputStream i = new FileInputStream(AS + "/mesa.txt")) { m = Mesa.leer(i); } Atlas a; try (InputStream i = new FileInputStream(AS + "/atlas.txt")) { a = Atlas.leer(i); }

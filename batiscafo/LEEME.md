@@ -22,7 +22,7 @@ Pinball original de exploración abisal para Android 7.0 o superior. Mesa, gráf
 1. Subir el código y el nombre de versión:
 
 ```bash
-ANDROID_SDK=/ruta/sdk FIRMA=/ruta/batiscafo.p12 FIRMA_CLAVE=/ruta/clave.txt ./construir.sh 4 1.3 "Qué cambió"
+ANDROID_SDK=/ruta/sdk FIRMA=/ruta/batiscafo.p12 FIRMA_CLAVE=/ruta/clave.txt ./construir.sh 5 1.4 "Qué cambió"
 ```
 
 2. Llevar `publicado/` a la rama `main`. Los juegos instalados la encuentran al abrirse.

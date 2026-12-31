@@ -38,6 +38,7 @@ public final class Principal extends Activity implements Plataforma {
         Display d = getWindowManager().getDefaultDisplay(); Display.Mode a = d.getMode(), mejor = a;
         for (Display.Mode m : d.getSupportedModes()) if (m.getPhysicalWidth() == a.getPhysicalWidth() && m.getPhysicalHeight() == a.getPhysicalHeight() && m.getRefreshRate() > mejor.getRefreshRate() + .5f) mejor = m;
         WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = mejor.getModeId(); getWindow().setAttributes(p);
+        if (Build.VERSION.SDK_INT >= 35) getWindow().setFrameRatePowerSavingsBalanced(false);
         maximo = vista.hercios = mejor.getRefreshRate(); vista.pedirFrecuencia();
         Log.i("Batiscafo", "pantalla " + mejor.getPhysicalWidth() + "x" + mejor.getPhysicalHeight() + " a " + mejor.getRefreshRate() + " Hz");
     }
@@ -80,7 +81,16 @@ public final class Principal extends Activity implements Plataforma {
     @Override public String textoActualizacion() { return act.texto(); }
     @Override public void pulsaActualizar() { act.pulsar(); }
     @SuppressWarnings("deprecation") @Override public String infoPantalla() {
-        return Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()) + " de " + Math.round(maximo) + " Hz  ·  " + String.format(java.util.Locale.ROOT, "%.1f", vista.msDibujo) + " ms";
+        return Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()) + " de " + Math.round(maximo) + " Hz  ·  " + String.format(java.util.Locale.ROOT, "%.1f de %.1f", vista.msTrabajo, vista.msDibujo) + " ms";
+    }
+    /** Por qué la pantalla va a menos hercios de los que puede, o null si va al máximo. */
+    @SuppressWarnings("deprecation") @Override public String motivoLimite() {
+        Display d = getWindowManager().getDefaultDisplay(); float mia = d.getRefreshRate(), real = d.getMode().getRefreshRate(); if (mia > maximo - 3) return null;
+        PowerManager e = (PowerManager) getSystemService(POWER_SERVICE); int hz = Math.round(mia);
+        if (e != null && e.isPowerSaveMode()) return "AHORRO DE BATERÍA ACTIVO: EL EQUIPO LIMITA A " + hz + " HZ";
+        if (e != null && Build.VERSION.SDK_INT >= 29 && e.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE) return "EQUIPO CALIENTE: LIMITA A " + hz + " HZ";
+        if (real > mia + 3) return "ANDROID LIMITA ESTE JUEGO A " + hz + " HZ: REINICIA EL EQUIPO";
+        return "EL EQUIPO LIMITA A " + hz + " HZ: REVISA AJUSTES > PANTALLA";
     }
     private static final int[] LADOS = {0, 1440, 1080, 720};
     private int[] pantalla() { Point t = new Point(); getWindowManager().getDefaultDisplay().getRealSize(t); return new int[]{t.x, t.y}; }

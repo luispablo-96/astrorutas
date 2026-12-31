@@ -18,4 +18,6 @@ public interface Plataforma {
     void cambiaResolucion();
     /** Frecuencia actual y máxima de la pantalla y tiempo de dibujo, para el contador. */
     String infoPantalla();
+    /** Por qué la pantalla va a menos hercios de los que puede; null si va al máximo. */
+    String motivoLimite();
 }
