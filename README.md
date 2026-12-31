@@ -2,7 +2,7 @@
 
 Homenaje a SkyRoads (1993) para Android: 100 mundos, 300 rutas, gráficos a la resolución nativa y modo clásico con píxeles.
 
-**[Descargar AstroRutas 1.1](https://raw.githubusercontent.com/luispablo-96/astrorutas/main/AstroRutas-1.1.apk)**
+**[Descargar AstroRutas 1.2](https://raw.githubusercontent.com/luispablo-96/astrorutas/main/AstroRutas-1.2.apk)**
 
 Se instala una sola vez. Las versiones nuevas llegan dentro del juego, con el botón **Actualizar**.
 

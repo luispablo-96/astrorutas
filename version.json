@@ -1,8 +1,8 @@
 {
- "codigo": 2,
- "nombre": "1.1",
- "apk": "AstroRutas-1.1.apk",
- "bytes": 8386578,
- "sha256": "e3d646a23cef111edd4f02b64d051dc581fb53c207184cb865b2c19d0f86993d",
- "notas": "El botón Actualizar ya busca las versiones nuevas en su propio repositorio"
+ "codigo": 3,
+ "nombre": "1.2",
+ "apk": "AstroRutas-1.2.apk",
+ "bytes": 8390674,
+ "sha256": "4f1e8f880c1f1e72646ca6da890c2e166db2b62aac439425bb5a5cf88d161903",
+ "notas": "120 fps en Xiaomi, Redmi y POCO. En Ajustes puedes elegir los FPS: 144, 120 o 60, según la pantalla"
 }
