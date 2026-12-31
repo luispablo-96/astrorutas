@@ -10,7 +10,7 @@ import java.io.*;
 
 public final class Principal extends Activity implements Plataforma {
     private Vista vista; private volatile SonidoAndroid sonido; private Actualizador act; private Vibrator vib; private SharedPreferences datos; private String version = "?";
-    private volatile boolean visible; private float maximo = 60;
+    private volatile boolean visible; private volatile float maximo = 60; private volatile int tope = 60;
     // sonido, música y vibración van en su propio hilo para no robarle tiempo al dibujo
     private final HandlerThread hiloEfectos = new HandlerThread("efectos", android.os.Process.THREAD_PRIORITY_AUDIO); private Handler efectos;
 
@@ -33,14 +33,32 @@ public final class Principal extends Activity implements Plataforma {
                 vista.hacer(() -> { vista.pincel = p; vista.juego = new Juego(m, at, bola, this, System.nanoTime()); }); margenes(); vista.activar(visible); });
         } catch (IOException e) { throw new RuntimeException("El APK está incompleto", e); }
     }
-    /** Pide el modo de pantalla con más hercios sin cambiar la resolución que el usuario eligió en el sistema. */
+    /** Modos de la pantalla con la resolución que el usuario tiene en el sistema, uno por frecuencia, de mayor a menor. */
+    @SuppressWarnings("deprecation") private java.util.List<Display.Mode> modos() {
+        Display d = getWindowManager().getDefaultDisplay(); Display.Mode a = d.getMode(); java.util.TreeMap<Integer, Display.Mode> t = new java.util.TreeMap<>(java.util.Collections.reverseOrder()); t.put(Math.round(a.getRefreshRate()), a);
+        for (Display.Mode m : d.getSupportedModes()) if (m.getPhysicalWidth() == a.getPhysicalWidth() && m.getPhysicalHeight() == a.getPhysicalHeight() && m.getRefreshRate() > 47) t.put(Math.round(m.getRefreshRate()), m);
+        return new java.util.ArrayList<>(t.values());
+    }
+    /** FPS que se pueden elegir, de mayor a menor: los de la pantalla y, si solo ofrece rápidos, la mitad del máximo. */
+    private java.util.List<Integer> opciones() {
+        java.util.List<Integer> l = new java.util.ArrayList<>(); for (Display.Mode m : modos()) l.add(Math.round(m.getRefreshRate()));
+        int mitad = l.get(0) / 2; if (mitad >= 45 && l.get(l.size() - 1) > mitad + 1) l.add(mitad); return l;
+    }
+    /** FPS elegidos en Ajustes si este equipo los tiene; si no, el máximo. */
+    private int elegidos() { java.util.List<Integer> l = opciones(); int e = datos.getInt("hz", 0); return l.contains(e) ? e : l.get(0); }
+    /** Pide a Android la frecuencia elegida (de fábrica, la máxima de este equipo). */
     private void maximaFrecuencia() {
-        Display d = getWindowManager().getDefaultDisplay(); Display.Mode a = d.getMode(), mejor = a;
-        for (Display.Mode m : d.getSupportedModes()) if (m.getPhysicalWidth() == a.getPhysicalWidth() && m.getPhysicalHeight() == a.getPhysicalHeight() && m.getRefreshRate() > mejor.getRefreshRate() + .5f) mejor = m;
-        WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = mejor.getModeId(); getWindow().setAttributes(p);
+        java.util.List<Display.Mode> l = modos(); int e = elegidos(); Display.Mode modo = l.get(0); float hz = e; tope = Math.round(modo.getRefreshRate());
+        for (Display.Mode m : l) if (Math.round(m.getRefreshRate()) == e) { modo = m; hz = m.getRefreshRate(); }
+        WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = modo.getModeId(); getWindow().setAttributes(p);
         if (Build.VERSION.SDK_INT >= 35) getWindow().setFrameRatePowerSavingsBalanced(false);
-        maximo = vista.hercios = mejor.getRefreshRate(); vista.pedirFrecuencia();
-        Log.i("Batiscafo", "pantalla " + mejor.getPhysicalWidth() + "x" + mejor.getPhysicalHeight() + " a " + mejor.getRefreshRate() + " Hz");
+        maximo = vista.hercios = hz; vista.pedirFrecuencia();
+        Log.i("Batiscafo", "pantalla " + modo.getPhysicalWidth() + "x" + modo.getPhysicalHeight() + ": pide " + hz + " de " + opciones());
+    }
+    @Override public String textoFps() { int e = elegidos(); return (e == opciones().get(0) ? "MÁXIMO " : "") + e; }
+    @Override public void cambiaFps() {
+        java.util.List<Integer> l = opciones(); int i = (l.indexOf(elegidos()) + 1) % l.size();
+        datos.edit().putInt("hz", i == 0 ? 0 : l.get(i)).apply(); runOnUiThread(this::maximaFrecuencia);
     }
     private void margenes() {
         WindowInsets i = vista.getRootWindowInsets(); int a = 0, b = 0;
@@ -81,11 +99,11 @@ public final class Principal extends Activity implements Plataforma {
     @Override public String textoActualizacion() { return act.texto(); }
     @Override public void pulsaActualizar() { act.pulsar(); }
     @SuppressWarnings("deprecation") @Override public String infoPantalla() {
-        return Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()) + " de " + Math.round(maximo) + " Hz  ·  " + String.format(java.util.Locale.ROOT, "%.1f de %.1f", vista.msTrabajo, vista.msDibujo) + " ms";
+        return Math.round(getWindowManager().getDefaultDisplay().getRefreshRate()) + " de " + tope + " Hz  ·  " + String.format(java.util.Locale.ROOT, "%.1f de %.1f", vista.msTrabajo, vista.msDibujo) + " ms";
     }
     /** Por qué la pantalla va a menos hercios de los que puede, o null si va al máximo. */
     @SuppressWarnings("deprecation") @Override public String motivoLimite() {
-        Display d = getWindowManager().getDefaultDisplay(); float mia = d.getRefreshRate(), real = d.getMode().getRefreshRate(); if (mia > maximo - 3) return null;
+        Display d = getWindowManager().getDefaultDisplay(); float mia = d.getRefreshRate(), real = d.getMode().getRefreshRate(); if (Math.round(maximo) <= 60 || mia > maximo - 3) return null;
         PowerManager e = (PowerManager) getSystemService(POWER_SERVICE); int hz = Math.round(mia);
         if (e != null && e.isPowerSaveMode()) return "AHORRO DE BATERÍA ACTIVO: EL EQUIPO LIMITA A " + hz + " HZ";
         if (e != null && Build.VERSION.SDK_INT >= 29 && e.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE) return "EQUIPO CALIENTE: LIMITA A " + hz + " HZ";

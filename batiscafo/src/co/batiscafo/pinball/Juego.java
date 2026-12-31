@@ -116,6 +116,7 @@ public final class Juego implements Reglas.Salida {
             case "a_empujones": empujones = !empujones; p.guarda("empujones", empujones ? 1 : 0); break;
             case "a_graf": altos = !altos; p.guarda("graficos", altos ? 1 : 0); efectosV.clear(); break;
             case "a_res": p.cambiaResolucion(); break;
+            case "a_hz": p.cambiaFps(); break;
             case "a_fps": verFps = !verFps; p.guarda("fps", verFps ? 1 : 0); break;
             default: throw new IllegalArgumentException(id);
         }
@@ -285,7 +286,7 @@ public final class Juego implements Reglas.Salida {
         if (verFps) c.texto(Math.round(fps) + " fps  ·  pantalla " + info + "  ·  " + (int) W + "×" + (int) H, W - W * .02f, H - margenAbajo - u() * .4f, u() * .62f, CIAN, 1, false);
         if (verFps && limite != null) ajusta(c, limite, W - W * .02f, H - margenAbajo - u() * 1.3f, u() * .62f, W * .94f, NARANJA, 1, false);
     }
-    private float u() { return Math.min(W, H) * .045f; }          // unidad de texto
+    private float u() { return Math.min(Math.min(W, H) * .045f, mh / 27.6f); }          // unidad de texto; el cuadro más alto (26.5 u) cabe siempre en la mesa
 
     private void sombra(Pincel c, Fisica.Bola b) {
         m.proyectar(b.x + .5 + b.h * .25, b.y + .35 + b.h * .15, 0, o); float s = (float) ((3.7 + b.h * .35) * m.cam[0] / o[2] * esc); Atlas.Pieza q = atlas.de("SOMBRA");
@@ -384,8 +385,8 @@ public final class Juego implements Reglas.Salida {
         float y = caja(c, "RÉCORDS", u() * 15f), w = anchoCaja(), x = cx() - w / 2; filas(c, x, y + u() * 4, w); boton(c, "volver", "VOLVER", cx() - w * .3f, y + u() * 11.9f, w * .6f, u() * 2.3f, true);
     }
     private void ajustes(Pincel c) {
-        float y = caja(c, "AJUSTES", u() * 23.7f) + u() * 2.8f, w = anchoCaja() * .88f, x = cx() - w / 2, h = u() * 2.1f;
-        String[][] b = {{"a_musica", "MÚSICA: " + sn(musica)}, {"a_efectos", "EFECTOS: " + sn(efectos)}, {"a_vibra", "VIBRACIÓN: " + sn(vibra)}, {"a_empujones", "EMPUJAR LA MESA: " + sn(empujones)}, {"a_graf", "GRÁFICOS: " + (altos ? "ALTOS" : "BÁSICOS")}, {"a_res", "RESOLUCIÓN: " + p.textoResolucion()}, {"a_fps", "MOSTRAR FPS: " + sn(verFps)}, {"volver", "VOLVER"}};
+        float y = caja(c, "AJUSTES", u() * 26.2f) + u() * 2.8f, w = anchoCaja() * .88f, x = cx() - w / 2, h = u() * 2.1f;
+        String[][] b = {{"a_musica", "MÚSICA: " + sn(musica)}, {"a_efectos", "EFECTOS: " + sn(efectos)}, {"a_vibra", "VIBRACIÓN: " + sn(vibra)}, {"a_empujones", "EMPUJAR LA MESA: " + sn(empujones)}, {"a_graf", "GRÁFICOS: " + (altos ? "ALTOS" : "BÁSICOS")}, {"a_res", "RESOLUCIÓN: " + p.textoResolucion()}, {"a_hz", "FPS: " + p.textoFps()}, {"a_fps", "MOSTRAR FPS: " + sn(verFps)}, {"volver", "VOLVER"}};
         for (String[] q : b) { boton(c, q[0], q[1], x, y, w, h, q[0].equals("volver")); y += h * 1.2f; }
     }
     private static String sn(boolean b) { return b ? "SÍ" : "NO"; }

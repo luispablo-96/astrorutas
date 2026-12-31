@@ -16,6 +16,9 @@ public interface Plataforma {
     /** Resolución de dibujo elegida, y pasar a la siguiente (máxima del equipo o una menor). */
     String textoResolucion();
     void cambiaResolucion();
+    /** FPS elegidos: el máximo del equipo o una de las otras frecuencias que ofrece su pantalla. */
+    String textoFps();
+    void cambiaFps();
     /** Frecuencia actual y máxima de la pantalla y tiempo de dibujo, para el contador. */
     String infoPantalla();
     /** Por qué la pantalla va a menos hercios de los que puede; null si va al máximo. */

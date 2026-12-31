@@ -59,6 +59,7 @@ final class Vista extends SurfaceView implements SurfaceHolder.Callback, Choreog
     @Override public void doFrame(long t) {
         if (!activa || !lista || juego == null) { corre = false; return; }
         Choreographer.getInstance().postFrameCallback(this);
+        if (antes != 0 && t - antes < .75e9 / hercios) return;      // se eligieron menos FPS y la pantalla no bajó: se saltan refrescos
         double dt = antes == 0 ? 0 : Math.max(0, (t - antes) / 1e9); antes = t; long ini = System.nanoTime();
         insistir(dt); juego.avanzar(dt); long pausa;
         Surface s = getHolder().getSurface(); if (!s.isValid()) return;
