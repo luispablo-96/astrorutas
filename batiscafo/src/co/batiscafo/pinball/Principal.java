@@ -52,9 +52,27 @@ public final class Principal extends Activity implements Plataforma {
         for (Display.Mode m : l) if (Math.round(m.getRefreshRate()) == e) { modo = m; hz = m.getRefreshRate(); }
         WindowManager.LayoutParams p = getWindow().getAttributes(); p.preferredDisplayModeId = modo.getModeId(); getWindow().setAttributes(p);
         if (Build.VERSION.SDK_INT >= 35) getWindow().setFrameRatePowerSavingsBalanced(false);
-        maximo = vista.hercios = hz; vista.pedirFrecuencia();
+        maximo = vista.hercios = hz; vista.pedirFrecuencia(); avisos = 0; pedirXiaomi.run();
         Log.i("Batiscafo", "pantalla " + modo.getPhysicalWidth() + "x" + modo.getPhysicalHeight() + ": pide " + hz + " de " + opciones());
     }
+    private static final boolean XIAOMI = java.util.Arrays.asList("xiaomi", "redmi", "poco").contains(Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT));
+    private final Handler reloj = new Handler(Looper.getMainLooper()); private int avisos;
+    /**
+     * HyperOS y MIUI dejan en 60 Hz los juegos que no conocen y no hacen caso a las peticiones normales de Android. Su servicio de energía
+     * acepta una frecuencia por aplicación con este mensaje. No está documentado por Xiaomi: si no lo atiende, no pasa nada.
+     * Solo se pide para este juego, con los FPS elegidos en Ajustes, y no con el ahorro de batería puesto.
+     */
+    private final Runnable pedirXiaomi = new Runnable() {
+        @Override public void run() {
+            reloj.removeCallbacks(this); if (!XIAOMI || !visible) return;
+            PowerManager e = (PowerManager) getSystemService(POWER_SERVICE);
+            if (e == null || !e.isPowerSaveMode()) try {
+                sendBroadcast(new Intent("com.xiaomi.joyose.OVERRIDE_GAME_FRESHRATE").setPackage("com.miui.powerkeeper").putExtra("override_pkg_name", getPackageName()).putExtra("override_freshrate", Math.round(maximo)));
+                if (avisos < 3) reloj.postDelayed(vista::pedirFrecuencia, 400);
+            } catch (RuntimeException x) { Log.w("Batiscafo", "el servicio de energía no aceptó la frecuencia: " + x); return; }
+            reloj.postDelayed(this, avisos++ < 3 ? 2000 : 30000);      // el servicio lo olvida al reiniciarse
+        }
+    };
     @Override public String textoFps() { int e = elegidos(); return (e == opciones().get(0) ? "MÁXIMO " : "") + e; }
     @Override public void cambiaFps() {
         java.util.List<Integer> l = opciones(); int i = (l.indexOf(elegidos()) + 1) % l.size();
@@ -72,7 +90,7 @@ public final class Principal extends Activity implements Plataforma {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) pantallaCompleta(); else pausar(); }
     private void pausar() { vista.hacer(() -> { if (vista.juego != null) vista.juego.pausar(); }); }
     @Override protected void onResume() { super.onResume(); visible = true; maximaFrecuencia(); efectos.post(() -> { if (sonido != null) sonido.visible(true); }); vista.activar(true); act.buscar(false); }
-    @Override protected void onPause() { visible = false; pausar(); efectos.post(() -> { if (sonido != null) sonido.visible(false); }); vista.activar(false); super.onPause(); }
+    @Override protected void onPause() { visible = false; reloj.removeCallbacksAndMessages(null); pausar(); efectos.post(() -> { if (sonido != null) sonido.visible(false); }); vista.activar(false); super.onPause(); }
     @Override protected void onDestroy() { if (Actualizador.vivo == act) Actualizador.vivo = null; vista.cerrar(); efectos.post(() -> { if (sonido != null) sonido.cerrar(); sonido = null; hiloEfectos.quit(); }); super.onDestroy(); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { vista.hacer(() -> { if (vista.juego == null || !vista.juego.atras()) runOnUiThread(this::finish); }); }
 
@@ -108,6 +126,7 @@ public final class Principal extends Activity implements Plataforma {
         if (e != null && e.isPowerSaveMode()) return "AHORRO DE BATERÍA ACTIVO: EL EQUIPO LIMITA A " + hz + " HZ";
         if (e != null && Build.VERSION.SDK_INT >= 29 && e.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE) return "EQUIPO CALIENTE: LIMITA A " + hz + " HZ";
         if (real > mia + 3) return "ANDROID LIMITA ESTE JUEGO A " + hz + " HZ: REINICIA EL EQUIPO";
+        if (XIAOMI) return "EL SISTEMA DE XIAOMI DEJA ESTE JUEGO EN " + hz + " HZ";
         return "EL EQUIPO LIMITA A " + hz + " HZ: REVISA AJUSTES > PANTALLA";
     }
     private static final int[] LADOS = {0, 1440, 1080, 720};
