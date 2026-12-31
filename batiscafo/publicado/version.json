@@ -1,8 +1,8 @@
 {
- "codigo": 4,
- "nombre": "1.3",
- "apk": "Pinball-1.3.apk",
- "bytes": 3605524,
- "sha256": "ab81aff327f6bbe8e873588b3f493210974112bf6885ebe6ee26924a4339dda0",
- "notas": "Elige los FPS en Ajustes (de fábrica, el máximo de tu equipo: 90, 120, 144...). Insiste en pedirlos y, con Mostrar FPS, dice qué los limita. Los menús caben en tabletas en horizontal."
+ "codigo": 5,
+ "nombre": "1.4",
+ "apk": "Pinball-1.4.apk",
+ "bytes": 3609620,
+ "sha256": "7645201d526193128d6e8267574f00d18da35c80e49fd49ccf7ecf265a6e85aa",
+ "notas": "En Xiaomi, Redmi y POCO, le pide al sistema los FPS elegidos, porque deja en 60 los juegos que no conoce."
 }
