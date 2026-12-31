@@ -1,8 +1,8 @@
 {
- "codigo": 2,
- "nombre": "1.1",
- "apk": "Pinball-1.1.apk",
- "bytes": 3339158,
- "sha256": "d2817926584349cd31a45b4d999eb7ba0d53c6738c89fd514a7d503492399dda",
- "notas": "Más fluido en pantallas de 120 y 144 Hz, resolución ajustable y botón para buscar actualizaciones. Ahora se llama Pinball"
+ "codigo": 3,
+ "nombre": "1.2",
+ "apk": "Pinball-1.2.apk",
+ "bytes": 3605524,
+ "sha256": "0837ee133257c3ff1ae3f4bf2c6147d0c9cac7d2fae1e8d01eac0cf94c0aa854",
+ "notas": "Gráficos nuevos: mesa submarina en 3D con más detalle, luces, chispas, agua en movimiento y bola más brillante. Si quieres bajarlos: Ajustes > Gráficos."
 }
